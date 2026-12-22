@@ -24,6 +24,7 @@ from app.drafting import drafter
 from app.events import emit
 from app.learning import memory
 from app.mail.provider import provider
+from app.research.evidence import size_label
 from app.timeutil import fmt_ist, to_ist
 
 HOSTED = bool(os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RENDER"))
@@ -84,6 +85,16 @@ def _clock(dt) -> str:
     return to_ist(dt).strftime("%H:%M:%S")
 
 
+def _chips(c: Company) -> list[str]:
+    ev = c.evidence or {}
+    val = lambda k: (ev.get(k) or {}).get("value")              # noqa: E731
+    roles = (ev.get("compliance_hiring") or {}).get("roles") or (ev.get("security_hiring") or {}).get("roles")
+    out = [c.stage, size_label(ev) if ev.get("size") else None, f"Hiring: {roles[0][:40]}" if roles else None,
+           "Sells to enterprises" if val("enterprise_focus") else None, *[a.split(" (")[0] for a in (ev.get("regulated_data") or {}).get("areas", [])[:1]],
+           "Certification in progress" if (ev.get("certified") or {}).get("status") == "in_progress" else "No SOC 2 found"]
+    return [x for x in out if x]
+
+
 def snapshot() -> dict:
     with session() as s:
         n = lambda q: s.scalar(q) or 0                      # noqa: E731
@@ -114,12 +125,12 @@ def snapshot() -> dict:
             ct, d, t = contacts.get(c.id), drafts.get(c.id), threads.get(c.id)
             companies.append({
                 "id": c.id, "name": c.name, "website": c.website, "why": c.why_fit, "sources": (c.evidence or {}).get("sources", []), "score": c.score,
-                "reasoning": c.reasoning, "flags": c.flags, "stage": c.stage,
+                "one_liner": c.one_liner or (c.evidence or {}).get("one_liner"), "chips": _chips(c), "reasoning": c.reasoning, "flags": c.flags, "stage": c.stage,
                 "contact": {"name": ct.name, "title": ct.title, "email": ct.email} if ct else None, "thread_id": t.id if t else None,
                 "draft": {"id": d.id, "subject": d.subject, "text": engine.full_text(d, ct), "status": d.status, "problems": d.problems,
                           "source": d.source, "claims": [k for k in d.claims if k.get("quote")], "learned_from": len(d.learned_from or [])} if d else None})
         return {
-            "student": settings.student_name, "sender": settings.sender_email or "(Gmail not connected)", "recipient": RECIPIENT,
+            "student": settings.student_name.title() if settings.student_name.isupper() else settings.student_name, "sender": settings.sender_email or "(Gmail not connected)", "recipient": RECIPIENT,
             "setup": [m for m in ("PRACTICE MODE: websites, mailbox and prospects are simulated" if provider().name == "fake" else None, provider().ready(), None if llm.enabled() else "AI model not connected: templates and keyword rules are in use",
                                   None if settings.hunter_api_key else "Hunter is not connected: contacts come only from company websites and search",
                                   "No DATABASE_URL: data will be lost at the next deploy" if HOSTED and settings.database_url.startswith("sqlite") else None) if m],

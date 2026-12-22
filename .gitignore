@@ -4,6 +4,7 @@ __pycache__/
 data/*.db
 data/*.db-*
 evals/reports/*.json
+evals/reports/*.md
 evals/reports/*.html
 .pytest_cache/
 .venv/

@@ -3,24 +3,26 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <title>Sprinto outreach agent - live results</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23191714'/><path d='M9 17l5 5 10-12' fill='none' stroke='%23e0a63f' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/></svg>">
 <link rel="stylesheet" href="/static/live.css">
 </head>
 <body>
-<header>
-  <div><h1>Sprinto outreach agent - live results</h1><p class="sub" id="sub"></p></div>
-  <div class="head-right"><button id="pause" class="btn small"></button><span class="pill" id="conn"><i></i><span>Connecting</span></span></div>
+<header class="top">
+  <div class="brand"><h1>Sprinto outreach agent</h1><p id="sub"></p></div>
+  <nav id="tabs" aria-label="Pages"></nav>
+  <div class="head-right"><button id="pause" class="btn ghost"></button><span class="pill" id="conn"><i></i><span>Connecting</span></span></div>
 </header>
-<nav id="tabs" aria-label="Pages"></nav>
 <div id="setup" class="notice" hidden></div>
 <main id="live">
   <section class="runbar">
-    <button id="start" class="btn gold">Start process</button>
-    <button id="paste" class="btn" aria-expanded="false">Paste websites</button>
+    <button id="start" class="btn primary">Start process</button>
+    <button id="paste" class="btn" aria-expanded="false" aria-controls="pastebox">Paste websites</button>
     <span id="runmsg" role="status"></span>
-    <div id="pastebox" hidden><label for="urls">Company websites, one per line</label><textarea id="urls" rows="4" placeholder="acme.com"></textarea><button id="startlist" class="btn gold">Research this list</button></div>
+    <div id="pastebox" hidden><label for="urls">Company websites, one per line</label><textarea id="urls" rows="4" placeholder="acme.com"></textarea><div><button id="startlist" class="btn primary">Research this list</button></div></div>
+    <div id="bar" hidden><i></i></div>
   </section>
-  <div class="strip"><span><b>1</b>ICP-fit companies</span><span><b>2</b>Review and send</span><span><b>3</b>Live conversations and results</span></div>
-  <section class="card a1"><h2><b>1</b>ICP-fit companies (minimum 3)</h2><div class="scroll"><table id="fits"><thead><tr><th>Company</th><th>Why it fits (with sources)</th><th>Contact</th><th>Designation</th><th>Email ID</th></tr></thead><tbody></tbody></table></div></section>
+  <ol class="steps" id="steps"></ol>
+  <section class="card a1"><h2><b>1</b>ICP-fit companies <small>minimum 3</small></h2><div class="scroll"><table id="fits"><thead><tr><th>Company</th><th>Why it fits, with sources</th><th>Contact</th><th>Designation</th><th>Email ID</th></tr></thead><tbody></tbody></table></div></section>
   <section class="card a2"><h2><b>2</b>Review and send</h2><div id="review"></div></section>
   <section class="card a3"><h2><b>3</b>Counters</h2><div id="counters"></div></section>
   <section class="card a4"><h2><b>4</b>Conversations</h2><div id="convs"></div><p class="hint">New replies appear on their own</p></section>

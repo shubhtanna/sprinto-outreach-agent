@@ -402,9 +402,11 @@ def act(x: Ctx, r: C.Reading) -> None:
         return _state(x, "needs_human")
 
     if r.label == "ambiguous" and r.sub != "injection_only":
-        body, _ = W.answer("low_content", ctx=x.words(r), with_slots=False)
-        escalate("ambiguous_reply", f"{name}: \"{x.text[:120]}\" could mean yes or no", thread_id=x.tid, company_id=x.cid,
-                 suggestion=drafter.render(body, x.contact.first_name if x.contact else None))
+        # Not force-classified: a person decides what happens next. The prospect still gets one short, no-pressure line,
+        # because silence after a real reply feels rude. It asks nothing and offers no times.
+        if not any(m.kind == "gentle" for m in x.msgs):
+            _reply(x, W.template("gentle"), "gentle")
+        escalate("ambiguous_reply", f"{name}: \"{x.text[:120]}\" could mean yes or no", thread_id=x.tid, company_id=x.cid)
         update_crm(x.cid, "Needs a person", "Ambiguous reply", thread_id=x.tid)
         return _state(x, "needs_human")
 
@@ -482,6 +484,8 @@ def _schedule_call(x: Ctx, r: C.Reading) -> None:
             if why is None:
                 return _book(x, val.exact)
             return _offer(x, W.template("alternatives", why=WHY[why]), val)
+        if val.clock and not (S.time(*S.CALL_WINDOW_START) <= val.clock <= S.time(17, 30)):
+            return _offer(x, W.template("alternatives", why=WHY["outside_hours"]), val)
         return _offer(x, W.template("wants_call"), val)
     if kind == "none_work":
         return _offer(x, W.template("none_work"), val)
@@ -543,7 +547,10 @@ def _booked_change(x: Ctx, r: C.Reading) -> None:
         return _book(x, val.exact) if why is None else _offer(x, W.template("alternatives", why=WHY[why]), val, "booked")
     if r.sub == "wants_call" and kind == "unclear":
         return _silent(x, "the call is already booked and nothing was asked")
-    return _offer(x, W.template("none_work"), val if isinstance(val, S.Want) else None, "booked")
+    want = val if isinstance(val, S.Want) else S.Want()
+    if re.search(r"\b(?:another|different|other|some other) day\b", x.text, re.I):
+        want.not_day = to_ist(x.meeting.start).date()
+    return _offer(x, W.template("none_work"), want, "booked")
 
 
 # =========================================================================== sending and bookkeeping
@@ -578,7 +585,7 @@ def _reply(x: Ctx, body: str, kind: str, *, slots: str | None = None, step: str 
             t.counters = {**(t.counters or {}), "replies": (t.counters or {}).get("replies", 0) + 1}
     if x.new:
         what = {"slots": "offered times", "confirmation": "confirmed the call", "answer": "answered", "clarify": "asked which time",
-                "closing": "closed politely", "holding": "sent a holding reply"}.get(kind, kind.replace("_", " "))
+                "closing": "closed politely", "holding": "sent a holding reply", "gentle": "no pressure, a person will decide the next step"}.get(kind, kind.replace("_", " "))
         emit("replied", f"Replied to {name}: {what}", thread_id=x.tid, company_id=x.cid, reply_kind=kind)
     return res
 

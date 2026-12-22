@@ -6,7 +6,7 @@
 | 2 | Already certified = rejected | Scoring certified companies lower | Class Evidence Map: they already have what we sell |
 | 3 | Size 50-200, with 35-49 and 201-300 accepted as near-band | A hard cut-off | Class eval: 45 and 220 pass, 600 doesn't. The exact soft limits (35, 300) are ours |
 | 4 | Replies matched by conversation, opt-outs per conversation | Matching by sender address | On Demo Day every prospect shares one address |
-| 5 | Clear no = silence, logged. Ambiguous = a human | Always replying | Class mock-up and evals. A polite "no" doesn't need another email |
+| 5 | Clear no = silence, logged. Ambiguous = a person decides, and the prospect gets one no-pressure line | Guessing a label, or silence | Class evals: not force-classified, routed to a human. One polite line costs nothing and silence feels rude |
 | 6 | Price, "are you a bot?", "who gave you my email?" use fixed wording | Letting the model improvise | These are where a wrong sentence costs most |
 | 7 | A blocked AI draft is replaced by a safe template | Holding every blocked reply for a person | A clear reply still gets an answer within seconds |
 | 8 | Two disagreement scores: second model vs agent label (0-1), and your edits vs the draft | One of them | The mock-up defines the first, the case study needs the second |

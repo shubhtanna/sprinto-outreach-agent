@@ -52,3 +52,8 @@ python -m evals                 # the test table by decision point; the report a
 
 `python -m evals` uses the real model when an AI key is set, and the keyword fallback when it isn't. The report says which.
 To measure agreement with your own judgement, fill `evals/my_labels.csv` (`website,fit,right_website`) and add `--label-set`.
+
+## Two real inboxes
+
+`python -m evals.two_inbox` plays 8 prospects from a second Gmail against the agent's real Gmail and Calendar, checks every turn and writes
+`evals/reports/two_inbox_real.md`. It needs `PROSPECT_EMAIL` and `PROSPECT_REFRESH_TOKEN`. Add `--offline` to rehearse without them.

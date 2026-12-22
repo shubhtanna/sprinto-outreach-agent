@@ -68,3 +68,10 @@ def test_invalid_counter_gets_nearest_alternatives():
     w = S.parse_want("Saturday 11am?", as_utc(NOW))
     assert S.match_requested(w, [], as_utc(NOW)) == (None, "weekend")
     assert all(S.problem(x, [], as_utc(NOW)) is None for x in S.choose([], w, now=as_utc(NOW)))
+
+
+def test_saturday_11am_gets_11am_on_the_nearest_weekdays_and_another_day_means_another_day():
+    got = S.choose([], S.parse_want("Saturday 11am?", as_utc(NOW)), now=as_utc(NOW))
+    assert [(to_ist(x).day, to_ist(x).hour) for x in got] == [(24, 11), (28, 11), (29, 11)]
+    got = S.choose([], S.Want(not_day=to_ist(ist(24, 11)).date()), now=as_utc(NOW))
+    assert len(got) == 3 and 24 not in {to_ist(x).day for x in got}

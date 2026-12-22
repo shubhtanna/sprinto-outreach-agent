@@ -100,9 +100,9 @@ def _openai(model: str, system: str, prompt: str, temperature: float) -> tuple[s
             body["temperature"] = temperature
         r = httpx.post(f"{settings.openai_base_url.rstrip('/')}/chat/completions",
                        headers={"Authorization": f"Bearer {settings.openai_api_key}"}, json=body, timeout=settings.llm_timeout)
-        if r.status_code == 400 and "temperature" in r.text and model not in _no_temperature:
+        if r.status_code == 400 and "temperature" in r.text and "temperature" in body:   # may race with another thread
             _no_temperature.add(model)
-            body.pop("temperature", None)
+            del body["temperature"]
             continue
         break
     raise_for(r)

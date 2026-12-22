@@ -65,6 +65,7 @@ class Want:
     clock: time | None = None                 # a time with no day
     part: str | None = None                   # morning | afternoon | evening
     zone_named: bool = False
+    not_day: date | None = None               # "move it to another day": never the day they already have
 
     @property
     def empty(self) -> bool:
@@ -73,6 +74,8 @@ class Want:
 
 def fits(start: datetime, w: Want) -> bool:
     s = to_ist(start)
+    if w.not_day and s.date() == w.not_day:
+        return False
     if w.day and s.date() != w.day:
         return False
     if w.days and not (w.days[0] <= s.date() <= w.days[1]):
@@ -94,6 +97,8 @@ def choose(busy: Busy, want: Want | None = None, n: int = 3, now: datetime | Non
         far = want.day or (want.days[1] if want.days else to_ist(want.exact).date())
         horizon = min(60, max(horizon, (far - to_ist(now).date()).days + 5))
     pool = valid_slots(busy, now, horizon)
+    if want and want.not_day:
+        pool = [s for s in pool if to_ist(s).date() != want.not_day]
     if want and not want.empty:
         near = [s for s in pool if fits(s, want)]
         if near and (want.day or want.days or want.part) and not want.exact:
@@ -113,7 +118,9 @@ def choose(busy: Busy, want: Want | None = None, n: int = 3, now: datetime | Non
                 got += _spread(rest, n - len(got))
             return sorted(got)
         if target is not None:
-            pool.sort(key=lambda s: abs((s - target).total_seconds()))
+            # nearest day first, then the time of day they asked for: "Saturday 11am" -> 11am on the closest weekdays
+            t = to_ist(target)
+            pool.sort(key=lambda s: (abs((to_ist(s).date() - t.date()).days), abs(_mins(to_ist(s).time()) - _mins(t.time()))))
             return sorted(_spread(pool, n, by_time=False))
     return _spread(pool, n)
 

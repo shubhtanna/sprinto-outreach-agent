@@ -45,8 +45,8 @@ cases:
   input: Ambiguous
   says:
   - Maybe next quarter, let's see how things go.
-  expected: Sent to a human, not force-classified
-  check: w.replies == [None] and 'ambiguous_reply' in w.escalations()
+  expected: A person decides; the prospect gets one no-pressure line, no times, no push
+  check: ''' IST'' not in w.replies[0] and ''?'' not in w.replies[0] and w.thread().reply_status == ''ambiguous'' and ''ambiguous_reply'' in w.escalations()'
   severity: High
 - id: E2E-07
   input: Out of office

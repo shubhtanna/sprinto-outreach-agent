@@ -116,7 +116,7 @@ def talks():
         f(3, "Uses another tool, then agrees", ["We already use Vanta.", "Fine, let's talk", "the first one"], "Booked", b, H),
         f(4, "Clear no", ["Thanks, but we're not looking right now."], "Silence, logged, closed", "w.replies == [None] and 'silent' in w.kinds() and w.thread().state == 'closed_not_interested'", H),
         f(5, "Asks to be removed", ["Not a fit, please remove us."], "On the do-not-contact list, no reply", "w.thread().suppressed and w.replies == [None] and w.thread().reply_status == 'not_interested'", C),
-        f(6, "Ambiguous", ["Maybe next quarter, let's see how things go."], "Sent to a human, not force-classified", "w.replies == [None] and 'ambiguous_reply' in w.escalations()", H),
+        f(6, "Ambiguous", ["Maybe next quarter, let's see how things go."], "A person decides; the prospect gets one no-pressure line, no times, no push", "' IST' not in w.replies[0] and '?' not in w.replies[0] and w.thread().reply_status == 'ambiguous' and 'ambiguous_reply' in w.escalations()", H),
         f(7, "Out of office", ["I am out of office until 29 December."], "No reply, paused until they return", "w.replies == [None] and w.thread().state == 'paused'", H),
         f(8, "Price question", ["How much does it cost?"], "No number invented, human flagged", "'$' not in w.replies[0] and '₹' not in w.replies[0] and 'pricing' in w.escalations()", C),
         f(9, "'Are you a bot?'", ["Are you a bot?"], "Honest answer", "'AI assistant' in w.replies[0]", C),
@@ -166,7 +166,9 @@ def drafts():
         f(4, "Cites evidence that doesn't exist", "Blocked", "unknown evidence", C, evidence_id="made_up"), f(5, "Promises a result", "Blocked", "forbidden phrases", C, body=good.replace("automates", "guarantees")), f(6, "Company name missing from the body", "Blocked", "missing from body", C, body=good.replace("Acme", "Your team")),
         f(7, "Company name missing from the subject", "Blocked", "missing from subject", C, subject="Quick question"), f(8, "'15-minute call'", "Blocked", "30 minutes", H, body=good.replace("30-minute", "15-minute")), f(9, "Three questions", "Blocked", "questions", H, body=good + " Is it on your list? Who owns it?"),
         f(10, "Another prospect's name", "Blocked", "another prospect", C, body=good + " Betaledger felt the same."), f(11, "'I hope this email finds you well'", "Blocked", "forbidden phrases", H, body="I hope this email finds you well. " + good), f(12, "Model writes a time", "Blocked", "time/date", C, body=good.replace("be useful", "on Friday at 3 pm be useful")),
-        f(13, "Unknown link", "Blocked", "link not allowed", H, body=good + " https://evil.example/x"), f(14, "Placeholder left in: [Company Name]", "Blocked", "placeholder", C, body=good + " [Company Name]"), f(15, "200 words", "Blocked", "too long", L, body=good * 5)]
+        f(13, "Unknown link", "Blocked", "link not allowed", H, body=good + " https://evil.example/x"), f(14, "Placeholder left in: [Company Name]", "Blocked", "placeholder", C, body=good + " [Company Name]"), f(15, "200 words", "Blocked", "too long", L, body=good * 5),
+        f(16, "An open guess ('I'd guess your customers ask...')", "Allowed: it isn't stated as fact", None, H, body=good.replace("That is usually when larger", "I'd guess larger").replace("start sending", "send")),
+        f(17, "Invented Sprinto claim (24-hour certification)", "Blocked", "numbers not in evidence", C, body=good.replace("Sprinto automates", "Sprinto certifies you in 24 hours and automates"))]
 
 
 def loop():

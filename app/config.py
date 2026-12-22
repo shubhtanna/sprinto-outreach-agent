@@ -63,6 +63,8 @@ class Settings:
     gemini_api_key: str = field(default_factory=lambda: _s("GEMINI_API_KEY"))
     llm_model: str = field(default_factory=lambda: _s("LLM_MODEL", "gemini-2.5-flash"))
     judge_model: str = field(default_factory=lambda: _s("JUDGE_MODEL", "gemini-2.5-flash-lite"))
+    draft_model: str = field(default_factory=lambda: _s("DRAFT_MODEL"))   # first emails: slower, better writing
+    reply_model: str = field(default_factory=lambda: _s("REPLY_MODEL"))
     openai_base_url: str = field(default_factory=lambda: _s("OPENAI_BASE_URL", "https://api.openai.com/v1"))
     openai_api_key: str = field(default_factory=lambda: _s("OPENAI_API_KEY"))
     llm_timeout: int = field(default_factory=lambda: _i("LLM_TIMEOUT", 40))
@@ -89,7 +91,7 @@ class Settings:
     min_icp_fit: int = field(default_factory=lambda: _i("MIN_ICP_FIT", 3))
     max_requal_passes: int = field(default_factory=lambda: _i("MAX_REQUAL_PASSES", 2))
     news_lookback_days: int = field(default_factory=lambda: _i("NEWS_LOOKBACK_DAYS", 14))
-    poll_seconds: int = field(default_factory=lambda: _i("POLL_SECONDS", 5))
+    poll_seconds: int = field(default_factory=lambda: _i("POLL_SECONDS", 3))
     schedule_enabled: bool = field(default_factory=lambda: _b("SCHEDULE_ENABLED", True))
     schedule_hour: int = field(default_factory=lambda: _i("SCHEDULE_HOUR", 8))
     worker_enabled: bool = field(default_factory=lambda: _b("WORKER_ENABLED", True))
@@ -115,6 +117,10 @@ class Settings:
                 self.llm_model = "gpt-5.4-mini"
             if self.judge_model.startswith("gemini"):
                 self.judge_model = "gpt-4.1"
+            self.draft_model = self.draft_model or "gpt-6.3-astra"
+            self.reply_model = self.reply_model or "gpt-6.3-astra"
+        self.draft_model = self.draft_model or self.llm_model
+        self.reply_model = self.reply_model or self.llm_model
 
     @property
     def llm_enabled(self) -> bool:

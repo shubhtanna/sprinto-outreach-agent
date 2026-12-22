@@ -85,7 +85,7 @@ def claim_supported(claim: str, quote: str, topic: str = "") -> bool:
 TIME = re.compile(r"\b(?:[01]?\d|2[0-3])(?::[0-5]\d)\s?(?:am|pm)?\b|\b(?:1[0-2]|0?[1-9])\s?(?:am|pm)\b|"
                   r"\b(?:mon|tue|wed|thu|fri|sat|sun)(?:day|sday|nesday|rsday|urday)?\b|"
                   r"\b\d{1,2}(?:st|nd|rd|th)?\s(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|"
-                  r"\b(?:tomorrow|today|tonight|next week)\b", re.I)
+                  r"\b(?:tomorrow|tonight|next week|later today|today at)\b|\b(?:call|talk|meet|chat|speak)\w* today\b", re.I)
 
 
 def stray_times(model_text: str) -> list[str]:

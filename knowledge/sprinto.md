@@ -8,6 +8,7 @@ If a prospect asks something not answered here, the agent says it will check wit
 - F3: Sprinto automates up to 80% of the manual compliance work.
 - F4: Sprinto works with 4,000+ companies, from Series A startups to enterprises.
 - F5: Sprinto monitors controls continuously, not only at audit time.
+- F7: Sprinto sells compliance automation only. Penetration testing, antivirus, firewalls, VPNs and similar are not its products.
 - F6: Sprinto prepares the evidence an auditor asks for; it does not replace the auditor.
 
 ## The intro call

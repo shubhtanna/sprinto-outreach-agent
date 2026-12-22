@@ -73,7 +73,7 @@ def test_opt_out_is_scoped_to_one_conversation():
 
 @pytest.mark.parametrize("text,label,replies", [
     ("Thanks, but we're not looking right now.", "not_interested", False),
-    ("Maybe next quarter, let's see how things go.", "ambiguous", False),
+    ("Maybe next quarter, let's see how things go.", "ambiguous", True),
     ("Who gave you my email address?", "needs_more_info", True),
     ("Are you a bot?", "needs_more_info", True),
     ("Not sure yet. Can you send details?", "needs_more_info", True),
