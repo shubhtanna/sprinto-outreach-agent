@@ -1,0 +1,43 @@
+area: DP4/5 Learning loop
+runner: dp45_learning
+cases:
+- id: LRN-01
+  input: Sent as written
+  expected: Score 0, nothing learned
+  check: out.same['score'] == 0 and not out.same['categories']
+  severity: High
+- id: LRN-02
+  input: Opener rewritten
+  expected: Captured as an opener change
+  check: '''opener'' in out.opener[''categories''] and out.opener[''score''] > 0'
+  severity: High
+- id: LRN-03
+  input: Everything rewritten
+  expected: Much higher score than a small edit
+  check: out.rewrite['score'] > 2 * out.opener['score']
+  severity: High
+- id: LRN-04
+  input: Similar company
+  expected: Past edit retrieved
+  check: len(out.similar['examples']) == 1
+  severity: High
+- id: LRN-05
+  input: Unrelated company
+  expected: Nothing retrieved (relevance floor)
+  check: out.different['examples'] == []
+  severity: High
+- id: LRN-06
+  input: Empty memory
+  expected: Works with no examples
+  check: out.empty['examples'] == []
+  severity: Low
+- id: LRN-07
+  input: Same correction twice
+  expected: Rule proposed, not used until approved
+  check: out.proposed >= 1 and out.approved == []
+  severity: High
+- id: LRN-08
+  input: Next draft
+  expected: Past correction is in the prompt
+  check: out.in_prompt
+  severity: High

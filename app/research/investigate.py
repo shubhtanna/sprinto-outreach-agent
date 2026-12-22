@@ -124,6 +124,9 @@ class Investigation:
         for q in ("certified", "b2b", "stage"):
             if not self.answered(q) and self.ev["fetches"][q] < BUDGET[q]:
                 return q
+        # the round is known, but hiring is the best "why now" signal, so one page still goes to careers
+        if not {"careers", "ats"} & set(self.ev["checked"]) and self.ev["fetches"]["stage"] < BUDGET["stage"]:
+            return "stage"
         return None
 
     def candidates(self, q: str) -> list[tuple[str, str]]:

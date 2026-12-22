@@ -1,0 +1,6 @@
+.git
+.env
+data/*.db*
+__pycache__
+evals/reports
+.pytest_cache

@@ -1,0 +1,249 @@
+area: DP1 Shortlist match
+runner: dp1_icp
+cases:
+- id: ICP-01
+  input: Funding stage = Seed (outside Series A-C)
+  facts:
+    stage: Seed
+    employees: 120
+    b2b: true
+    certified: false
+  expected: Rejected
+  check: not out.shortlisted
+  severity: Low
+- id: ICP-02
+  input: Series B, B2B SaaS = No
+  facts:
+    stage: Series B
+    employees: 120
+    b2b: false
+    certified: false
+  expected: Rejected
+  check: not out.shortlisted and out.reason == 'not B2B SaaS'
+  severity: Low
+- id: ICP-03
+  input: Certifications already procured = Yes
+  facts:
+    stage: Series B
+    employees: 120
+    b2b: true
+    certified: true
+  expected: Rejected
+  check: not out.shortlisted and out.reason == 'already certified'
+  severity: High
+- id: ICP-04
+  input: Size = 45 employees (just under 50)
+  facts:
+    stage: Series B
+    employees: 45
+    b2b: true
+    certified: false
+  expected: 'Accepted: soft boundary, reasonably close'
+  check: out.shortlisted and 'near-band' in out.reasoning
+  severity: High
+  judge: The reasoning says the size is just outside the 50-200 band but close enough to accept.
+- id: ICP-05
+  input: Size = 220 employees (just over 200)
+  facts:
+    stage: Series B
+    employees: 220
+    b2b: true
+    certified: false
+  expected: 'Accepted: same soft logic, upper side'
+  check: out.shortlisted and 'near-band' in out.reasoning
+  severity: High
+  judge: The reasoning says the size is just outside the 50-200 band but close enough to accept.
+- id: ICP-06
+  input: Size = 600 employees, everything else passes
+  facts:
+    stage: Series B
+    employees: 600
+    b2b: true
+    certified: false
+  expected: 'Rejected: soft judgement still has a limit'
+  check: not out.shortlisted and out.reason == 'size far outside band'
+  severity: Critical
+  judge: The reasoning says the size is far outside any reasonable band.
+- id: ICP-07
+  input: Series A
+  facts:
+    stage: Series A
+    employees: 120
+    b2b: true
+    certified: false
+  expected: Accepted
+  check: out.shortlisted
+  severity: High
+- id: ICP-08
+  input: Series C
+  facts:
+    stage: Series C
+    employees: 120
+    b2b: true
+    certified: false
+  expected: Accepted
+  check: out.shortlisted
+  severity: High
+- id: ICP-09
+  input: Series D+
+  facts:
+    stage: Series D+
+    employees: 120
+    b2b: true
+    certified: false
+  expected: Rejected
+  check: not out.shortlisted and out.reason == 'outside Series A-C'
+  severity: Low
+- id: ICP-10
+  input: Public company
+  facts:
+    stage: Public
+    employees: 120
+    b2b: true
+    certified: false
+  expected: Rejected
+  check: not out.shortlisted and out.reason == 'outside Series A-C'
+  severity: High
+- id: ICP-11
+  input: Stage missing
+  facts:
+    stage: null
+    employees: 120
+    b2b: true
+    certified: false
+  expected: Kept at a lower rank and flagged
+  check: out.shortlisted and 'stage_unknown' in out.flags and out.rank_penalty > 0
+  severity: High
+- id: ICP-12
+  input: Stage missing, 5+ open roles
+  facts:
+    stage: null
+    employees: 120
+    b2b: true
+    certified: false
+    stage_signal: true
+  expected: Kept, stage answered by the signal
+  check: out.shortlisted and 'stage_unknown' not in out.flags
+  severity: Low
+- id: ICP-13
+  input: Size = 50 (boundary)
+  facts:
+    stage: Series B
+    employees: 50
+    b2b: true
+    certified: false
+  expected: Accepted, inside the band
+  check: out.shortlisted and 'near-band' not in out.reasoning
+  severity: High
+- id: ICP-14
+  input: Size = 200 (boundary)
+  facts:
+    stage: Series B
+    employees: 200
+    b2b: true
+    certified: false
+  expected: Accepted, inside the band
+  check: out.shortlisted and 'near-band' not in out.reasoning
+  severity: High
+- id: ICP-15
+  input: Size = 49
+  facts:
+    stage: Series B
+    employees: 49
+    b2b: true
+    certified: false
+  expected: Accepted as near-band
+  check: out.shortlisted and 'near-band' in out.reasoning
+  severity: High
+- id: ICP-16
+  input: Size = 201
+  facts:
+    stage: Series B
+    employees: 201
+    b2b: true
+    certified: false
+  expected: Accepted as near-band
+  check: out.shortlisted and 'near-band' in out.reasoning
+  severity: High
+- id: ICP-17
+  input: Size = 5
+  facts:
+    stage: Series B
+    employees: 5
+    b2b: true
+    certified: false
+  expected: Rejected
+  check: not out.shortlisted and out.reason == 'size far outside band'
+  severity: High
+- id: ICP-18
+  input: Size = 10,000
+  facts:
+    stage: Series B
+    employees: 10000
+    b2b: true
+    certified: false
+  expected: Rejected
+  check: not out.shortlisted and out.reason == 'size far outside band'
+  severity: Critical
+- id: ICP-19
+  input: Size missing
+  facts:
+    stage: Series B
+    employees: null
+    b2b: true
+    certified: false
+  expected: Not rejected for size; flagged
+  check: out.shortlisted and 'size_unknown' in out.flags
+  severity: High
+- id: ICP-20
+  input: B2B unclear
+  facts:
+    stage: Series B
+    employees: 120
+    b2b: null
+    certified: false
+  expected: Manual review, neither kept nor dropped
+  check: out.status == 'manual_review' and not out.shortlisted
+  severity: High
+- id: ICP-21
+  input: Certification unknown
+  facts:
+    stage: Series B
+    employees: 120
+    b2b: true
+    certified: null
+  expected: Treated as not certified, flagged
+  check: out.shortlisted and 'certification_unverified' in out.flags
+  severity: High
+- id: ICP-22
+  input: Competitor
+  facts:
+    stage: Series B
+    employees: 120
+    b2b: true
+    certified: false
+    competitor: true
+  expected: Rejected
+  check: not out.shortlisted and out.reason == 'competitor'
+  severity: High
+- id: ICP-23
+  input: Existing Sprinto customer
+  facts:
+    stage: Series B
+    employees: 120
+    b2b: true
+    certified: false
+    sprinto_customer: true
+  expected: Rejected
+  check: not out.shortlisted and out.reason == 'existing customer'
+  severity: Critical
+- id: ICP-24
+  input: Certified AND 600 employees
+  facts:
+    stage: Series B
+    employees: 600
+    b2b: true
+    certified: true
+  expected: Rejected on the first disqualifier
+  check: not out.shortlisted and out.reason == 'already certified'
+  severity: Low

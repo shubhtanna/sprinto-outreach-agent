@@ -93,6 +93,8 @@ class Settings:
     followup_delays_min: list[int] = field(default_factory=lambda: _ints("FOLLOWUP_DELAYS_MIN", "4320,7200,10080"))
     slot_nudge_delays_min: list[int] = field(default_factory=lambda: _ints("SLOT_NUDGE_DELAYS_MIN", "2880,2880"))
     min_notice_minutes: int = field(default_factory=lambda: _i("MIN_NOTICE_MINUTES", 120))
+    # MM-DD days we never offer (a prospect who asks for one can still book it)
+    holidays: list[str] = field(default_factory=lambda: [d.strip() for d in _s("HOLIDAYS", "12-25,01-01,01-26,08-15,10-02").split(",") if d.strip()])
     max_ahead_days: int = field(default_factory=lambda: _i("MAX_AHEAD_DAYS", 10))
     max_agent_replies: int = field(default_factory=lambda: _i("MAX_AGENT_REPLIES", 8))
     max_pages_extra: int = field(default_factory=lambda: _i("MAX_PAGES_EXTRA", 4))

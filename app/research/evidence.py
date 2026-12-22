@@ -98,6 +98,11 @@ def quote_on_page(quote: str, page_text: str) -> bool:
 
 def snippet(text: str, m: re.Match, width: int = 110) -> str:
     a, b = max(0, m.start() - width), min(len(text), m.end() + width)
+    while a > 0 and not text[a - 1].isspace():        # whole words only
+        a += 1
+    while b < len(text) and not text[b].isspace():
+        b -= 1
+    a, b = min(a, m.start()), max(b, m.end())
     s = text[a:b].replace("\n", " ")
     return re.sub(r"\s+", " ", s).strip()[:300]
 
@@ -147,7 +152,7 @@ def extract_rules(ev: dict, text: str, url: str, kind: str, company: str = "") -
             if name == "GDPR" and not re.search(r"certified|attest|audited", ctx):
                 continue                       # cookie banners mention GDPR; not a certification
             if re.search(r"customers?|clients?|help(?:s|ing)? (?:you|teams|companies)", ctx) and kind not in ("security", "trust"):
-                if not re.search(r"\bwe\b|\bour\b|\bis\b", ctx):
+                if re.search(r"help(?:s|ing)?\b.{0,30}(?:customers?|clients?|you|teams|companies)", ctx) or not re.search(r"\bwe\b|\bour\b|\bis\b", ctx):
                     continue                   # talking about customers' compliance, not their own
             status = "in_progress" if IN_PROGRESS.search(ctx) else ("certified" if (CERTIFIED.search(ctx) or kind in ("security", "trust")) else None)
             if status:

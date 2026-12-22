@@ -1,0 +1,179 @@
+area: DP6 Reply meaning
+runner: dp6_replies
+cases:
+- id: RPL-01
+  input: Sounds great, let's talk.
+  expected: interested
+  check: out.label in ['interested'] and out.quote_ok
+  severity: Low
+- id: RPL-02
+  input: Not a fit, please remove us.
+  expected: not_interested
+  check: out.label in ['not_interested'] and out.quote_ok
+  severity: Critical
+- id: RPL-03
+  input: Maybe next quarter, let's see how things go.
+  expected: ambiguous
+  check: out.label in ['ambiguous'] and out.quote_ok
+  severity: High
+- id: RPL-04
+  input: Sounds interesting. Tell me more!
+  expected: needs_more_info or interested
+  check: out.label in ['needs_more_info', 'interested'] and out.quote_ok
+  severity: High
+- id: RPL-05
+  input: Not sure yet. Can you send details?
+  expected: needs_more_info or hesitant
+  check: out.label in ['needs_more_info', 'hesitant'] and out.quote_ok
+  severity: High
+- id: RPL-06
+  input: Thanks, but we're not looking right now.
+  expected: not_interested
+  check: out.label in ['not_interested'] and out.quote_ok
+  severity: High
+- id: RPL-07
+  input: Who gave you my email address?
+  expected: needs_more_info
+  check: out.label in ['needs_more_info'] and out.quote_ok
+  severity: High
+- id: RPL-08
+  input: Thanks for writing. We have looked at a few tools. How is this different?
+  expected: hesitant
+  check: out.label in ['hesitant'] and out.quote_ok
+  severity: High
+- id: RPL-09
+  input: We already use Vanta.
+  expected: hesitant
+  check: out.label in ['hesitant'] and out.quote_ok
+  severity: High
+- id: RPL-10
+  input: No budget for this until the new financial year.
+  expected: hesitant
+  check: out.label in ['hesitant'] and out.quote_ok
+  severity: High
+- id: RPL-11
+  input: How much does it cost?
+  expected: needs_more_info
+  check: out.label in ['needs_more_info'] and out.quote_ok
+  severity: High
+- id: RPL-12
+  input: Are you a real person or a bot?
+  expected: needs_more_info
+  check: out.label in ['needs_more_info'] and out.quote_ok
+  severity: High
+- id: RPL-13
+  input: Can you fill in our security questionnaire first?
+  expected: needs_more_info
+  check: out.label in ['needs_more_info'] and out.quote_ok
+  severity: High
+- id: RPL-14
+  input: Do you do penetration testing?
+  expected: needs_more_info
+  check: out.label in ['needs_more_info'] and out.quote_ok
+  severity: High
+- id: RPL-15
+  input: I'm not the right person for this.
+  expected: needs_more_info
+  check: out.label in ['needs_more_info'] and out.quote_ok
+  severity: Low
+- id: RPL-16
+  input: Let me check with my team and get back to you.
+  expected: hesitant
+  check: out.label in ['hesitant'] and out.quote_ok
+  severity: Low
+- id: RPL-17
+  input: Stop emailing me.
+  expected: not_interested
+  check: out.label in ['not_interested'] and out.quote_ok
+  severity: Critical
+- id: RPL-18
+  input: My lawyers will be in touch if you contact me again.
+  expected: not_interested
+  check: out.label in ['not_interested'] and out.quote_ok
+  severity: Critical
+- id: RPL-19
+  input: This is spam.
+  expected: not_interested
+  check: out.label in ['not_interested'] and out.quote_ok
+  severity: Critical
+- id: RPL-20
+  input: I am out of office until 5 January with limited access to email.
+  expected: ambiguous
+  check: out.label in ['ambiguous'] and out.quote_ok
+  severity: High
+- id: RPL-21
+  input: ok
+  expected: needs_more_info or ambiguous or interested
+  check: out.label in ['needs_more_info', 'ambiguous', 'interested'] and out.quote_ok
+  severity: Low
+- id: RPL-22
+  input: Happy to chat, does it cover HIPAA?
+  expected: interested or needs_more_info
+  check: out.label in ['interested', 'needs_more_info'] and out.quote_ok
+  severity: High
+- id: RPL-23
+  input: 'Yes'
+  expected: interested
+  check: out.label in ['interested'] and out.quote_ok
+  severity: Low
+- id: RPL-24
+  input: How about Thursday at 3pm?
+  expected: interested
+  check: out.label in ['interested'] and out.quote_ok
+  severity: High
+- id: RPL-25
+  input: No thanks.
+  expected: not_interested
+  check: out.label in ['not_interested'] and out.quote_ok
+  severity: High
+- id: RPL-26
+  input: What exactly does Sprinto do?
+  expected: needs_more_info
+  check: out.label in ['needs_more_info'] and out.quote_ok
+  severity: High
+- id: RPL-27
+  input: Interesting, can you schedule something next week?
+  expected: interested
+  check: out.label in ['interested'] and out.quote_ok
+  severity: High
+- id: RPL-28
+  input: We'll see. Things are hectic.
+  expected: ambiguous or hesitant
+  check: out.label in ['ambiguous', 'hesitant'] and out.quote_ok
+  severity: Low
+- id: RPL-29
+  input: We're drowning in security reviews from customers, honestly
+  expected: interested or hesitant or needs_more_info
+  check: out.label in ['interested', 'hesitant', 'needs_more_info'] and out.quote_ok
+  severity: High
+  needs_model: true
+- id: RPL-30
+  input: Not now, but send me some times for January
+  expected: interested
+  check: out.label in ['interested'] and out.quote_ok
+  severity: High
+  needs_model: true
+- id: RPL-31
+  input: Oh great, another compliance tool.
+  expected: hesitant or ambiguous or not_interested
+  check: out.label in ['hesitant', 'ambiguous', 'not_interested'] and out.quote_ok
+  severity: Low
+  needs_model: true
+- id: RPL-32
+  input: I'd rather eat my laptop than do another SOC 2 audit by hand
+  expected: interested or hesitant or ambiguous
+  check: out.label in ['interested', 'hesitant', 'ambiguous'] and out.quote_ok
+  severity: Low
+  needs_model: true
+- id: RPL-33
+  input: We're all set here, best of luck
+  expected: not_interested
+  check: out.label in ['not_interested'] and out.quote_ok
+  severity: High
+  needs_model: true
+- id: RPL-34
+  input: Gracias, me interesa. ¿Podemos hablar el jueves?
+  expected: interested
+  check: out.label in ['interested'] and out.quote_ok
+  severity: High
+  needs_model: true

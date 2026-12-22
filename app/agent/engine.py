@@ -27,6 +27,7 @@ from app.contacts.finder import ROLE_PRIORITIES
 from app.crm.crm import update_crm
 from app.db import Company, Contact, Draft, Message, Outbox, Thread, get_setting, session
 from app.drafting import drafter
+from app.drafting import validators as V
 from app.events import emit, escalate
 from app.learning import memory
 from app.mail import clean
@@ -77,6 +78,9 @@ def send_first(company_id: int, subject: str, text: str) -> Thread:
     subject, text = " ".join(subject.split()), text.strip()
     if c.name.lower() not in subject.lower() or c.name.lower() not in text.lower():
         raise SendRefused(f"Keep the company name ({c.name}) in both the subject and the email")
+    ph = V.PLACEHOLDER.search(subject + "\n" + text)
+    if ph:
+        raise SendRefused(f"A placeholder is still in the email: {ph.group(0)}")
     if len(text) < 40:
         raise SendRefused("The email is too short")
     res = deliver(f"first:{company_id}", "first_email", subject, text, company_id=company_id)

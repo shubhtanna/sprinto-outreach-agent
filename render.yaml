@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: sprinto-outreach-agent
+    runtime: docker
+    plan: starter            # the free plan sleeps when idle, which would stop the inbox reader
+    healthCheckPath: /healthz
+    envVars:
+      - {key: DATABASE_URL, sync: false}
+      - {key: GEMINI_API_KEY, sync: false}
+      - {key: GOOGLE_CLIENT_ID, sync: false}
+      - {key: GOOGLE_CLIENT_SECRET, sync: false}
+      - {key: GOOGLE_REFRESH_TOKEN, sync: false}
+      - {key: SENDER_EMAIL, sync: false}
+      - {key: SENDER_NAME, sync: false}
+      - {key: STUDENT_NAME, sync: false}
+      - {key: HUNTER_API_KEY, sync: false}
+      - {key: SERPER_API_KEY, sync: false}

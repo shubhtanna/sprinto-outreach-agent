@@ -1,0 +1,116 @@
+area: DP3 Scraper failures
+runner: dp3_scraper
+cases:
+- id: SCR-01
+  input: Normal page
+  expected: Read
+  check: out.status == 'ok'
+  severity: High
+  code: 200
+  html: <p>Useful text about our product and how it helps finance teams every day of the week.</p><p>Useful text about our product and how it helps finance teams
+    every day of the week.</p><p>Useful text about our product and how it helps finance teams every day of the week.</p>
+  exc: null
+- id: SCR-02
+  input: 200 with 'Just a moment...' (bot wall)
+  expected: Caught as blocked, not read as content
+  check: out.status == 'blocked'
+  severity: Critical
+  code: 200
+  html: <title>Just a moment...</title><div class='cf-chl'>Checking your browser before accessing the site</div>
+  exc: null
+- id: SCR-03
+  input: HTTP 403
+  expected: Blocked
+  check: out.status == 'blocked'
+  severity: High
+  code: 403
+  html: <p>Forbidden</p>
+  exc: null
+- id: SCR-04
+  input: HTTP 429
+  expected: Rate limited
+  check: out.status == 'rate_limited'
+  severity: High
+  code: 429
+  html: slow down
+  exc: null
+- id: SCR-05
+  input: Login wall
+  expected: Login wall
+  check: out.status == 'login_wall'
+  severity: High
+  code: 200
+  html: <p>Please log in to continue. Sign in to view this page and all of its content on our site.</p>
+  exc: null
+- id: SCR-06
+  input: CAPTCHA
+  expected: Captcha
+  check: out.status == 'captcha'
+  severity: High
+  code: 200
+  html: <div class='g-recaptcha'></div><p>Verify you are human to continue to the website you asked for today please.</p>
+  exc: null
+- id: SCR-07
+  input: Parked domain, HTTP 200
+  expected: Silent failure caught
+  check: out.status == 'parked'
+  severity: Critical
+  code: 200
+  html: <p>This domain is for sale! Buy this domain today from our marketplace and start your website right away.</p>
+  exc: null
+- id: SCR-08
+  input: Soft 404, HTTP 200
+  expected: Silent failure caught
+  check: out.status == 'soft_404'
+  severity: Critical
+  code: 200
+  html: <h1>Page not found</h1><p>Sorry, the page you were looking for has moved. Try the home page or use search to find it.</p>
+  exc: null
+- id: SCR-09
+  input: JavaScript-only page
+  expected: Not treated as an empty company
+  check: out.status == 'js_only'
+  severity: High
+  code: 200
+  html: <div id='root'></div><script src='/a.js'></script>
+  exc: null
+- id: SCR-10
+  input: Geo-blocked
+  expected: Geo-blocked
+  check: out.status == 'geo_blocked'
+  severity: Low
+  code: 451
+  html: 'no'
+  exc: null
+- id: SCR-11
+  input: Timeout
+  expected: Error, the run goes on
+  check: out.status == 'error'
+  severity: High
+  code: 200
+  html: ''
+  exc: timeout
+- id: SCR-12
+  input: Server error 500
+  expected: Error
+  check: out.status == 'error'
+  severity: High
+  code: 500
+  html: oops
+  exc: null
+- id: SCR-13
+  input: PDF instead of a page
+  expected: Non-text
+  check: out.status == 'non_text'
+  severity: Low
+  code: 200
+  html: '%PDF'
+  exc: null
+- id: SCR-14
+  input: HTTP 404
+  expected: Not found
+  check: out.status == 'not_found'
+  severity: Low
+  code: 404
+  html: x
+  exc: null

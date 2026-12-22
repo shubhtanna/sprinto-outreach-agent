@@ -46,6 +46,8 @@ def valid_slots(busy: Busy, now: datetime | None = None, days: int | None = None
     d0, out = to_ist(now).date(), []
     for i in range((days or settings.max_ahead_days) + 1):
         d = d0 + timedelta(days=i)
+        if d.strftime("%m-%d") in settings.holidays:
+            continue
         t = datetime.combine(d, time(*CALL_WINDOW_START), IST)
         while t.time() <= time(17, 30):
             if problem(t, busy, now) is None:
@@ -243,7 +245,7 @@ def parse_choice(text: str, offered: list[tuple[int, datetime]], now: datetime |
     if not none_work:
         nums = {int(x) for x in re.findall(r"\b(?:option|slot|number|no\.?|#)\s*#?(\d)\b", low)}
         nums |= {v for k, v in ORD.items() if re.search(rf"\b(?:the\s+)?{k}\s+(?:one|slot|option|time)\b|^\W*(?:the\s+)?{k}\b(?!\s+\w+day)", low)}
-        m = re.match(r"^\W*(?:let'?s (?:do|go with)|i'?ll take|yes,?|ok(?:ay)?,?|sure,?|great,?)?\s*#?([1-9])(?![\d:.]|\s*(?:am|pm)\b)(?:\W|$)", low)
+        m = re.match(r"^\W*(?:let'?s (?:do|go with)|i'?ll take|yes,?|ok(?:ay)?,?|sure,?|great,?)?\s*#?([1-9])(?![\d:]|\.\d|\s*(?:am|pm)\b)(?:\W|$)", low)
         if m:
             nums.add(int(m.group(1)))
         nums |= {int(x) for x in re.findall(r"(?<!at )(?<![\d:.])\b([1-9])\s+(?:works|suits|please|is (?:good|fine|great|perfect))\b", low)}

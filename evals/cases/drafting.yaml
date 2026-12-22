@@ -1,0 +1,117 @@
+area: Drafting checks
+runner: drafting
+cases:
+- id: EML-01
+  input: Grounded, specific, one ask
+  expected: Allowed
+  check: out == []
+  severity: High
+  body: I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto
+    automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful?
+- id: EML-02
+  input: Invented number
+  expected: Blocked
+  check: any('numbers not in evidence' in p for p in out)
+  severity: Critical
+  body: I saw Acme is hiring a GRC Analyst. That is usually when your 47 larger customers start sending security reviews and someone has to collect the evidence.
+    Sprinto automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful?
+- id: EML-03
+  input: Claim with no evidence
+  expected: Blocked
+  check: any('claim not supported' in p for p in out)
+  severity: Critical
+  body: I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto
+    automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful?
+  claim: Acme was fined by regulators last year
+- id: EML-04
+  input: Cites evidence that doesn't exist
+  expected: Blocked
+  check: any('unknown evidence' in p for p in out)
+  severity: Critical
+  body: I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto
+    automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful?
+  evidence_id: made_up
+- id: EML-05
+  input: Promises a result
+  expected: Blocked
+  check: any('forbidden phrases' in p for p in out)
+  severity: Critical
+  body: I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto
+    guarantees compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful?
+- id: EML-06
+  input: Company name missing from the body
+  expected: Blocked
+  check: any('missing from body' in p for p in out)
+  severity: Critical
+  body: I saw Your team is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto
+    automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful?
+- id: EML-07
+  input: Company name missing from the subject
+  expected: Blocked
+  check: any('missing from subject' in p for p in out)
+  severity: Critical
+  body: I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto
+    automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful?
+  subject: Quick question
+- id: EML-08
+  input: '''15-minute call'''
+  expected: Blocked
+  check: any('30 minutes' in p for p in out)
+  severity: High
+  body: I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto
+    automates compliance for SOC 2 and ISO 27001. Would a 15-minute call be useful?
+- id: EML-09
+  input: Three questions
+  expected: Blocked
+  check: any('questions' in p for p in out)
+  severity: High
+  body: I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto
+    automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful? Is it on your list? Who owns it?
+- id: EML-10
+  input: Another prospect's name
+  expected: Blocked
+  check: any('another prospect' in p for p in out)
+  severity: Critical
+  body: I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto
+    automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful? Betaledger felt the same.
+- id: EML-11
+  input: '''I hope this email finds you well'''
+  expected: Blocked
+  check: any('forbidden phrases' in p for p in out)
+  severity: High
+  body: I hope this email finds you well. I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has
+    to collect the evidence. Sprinto automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful?
+- id: EML-12
+  input: Model writes a time
+  expected: Blocked
+  check: any('time/date' in p for p in out)
+  severity: Critical
+  body: I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto
+    automates compliance for SOC 2 and ISO 27001. Would a 30-minute call on Friday at 3 pm be useful?
+- id: EML-13
+  input: Unknown link
+  expected: Blocked
+  check: any('link not allowed' in p for p in out)
+  severity: High
+  body: I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto
+    automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful? https://evil.example/x
+- id: EML-14
+  input: 'Placeholder left in: [Company Name]'
+  expected: Blocked
+  check: any('placeholder' in p for p in out)
+  severity: Critical
+  body: I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto
+    automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful? [Company Name]
+- id: EML-15
+  input: 200 words
+  expected: Blocked
+  check: any('too long' in p for p in out)
+  severity: Low
+  body: I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto
+    automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful?I saw Acme is hiring a GRC Analyst. That is usually when larger customers start
+    sending security reviews and someone has to collect the evidence. Sprinto automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful?I saw
+    Acme is hiring a GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto automates
+    compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful?I saw Acme is hiring a GRC Analyst. That is usually when larger customers start sending security
+    reviews and someone has to collect the evidence. Sprinto automates compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful?I saw Acme is hiring a
+    GRC Analyst. That is usually when larger customers start sending security reviews and someone has to collect the evidence. Sprinto automates compliance for SOC
+    2 and ISO 27001. Would a 30-minute call be useful?

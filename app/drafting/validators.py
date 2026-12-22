@@ -93,6 +93,9 @@ def stray_times(model_text: str) -> list[str]:
     return [m.group(0) for m in TIME.finditer(model_text)]
 
 
+PLACEHOLDER = re.compile(r"\[[A-Za-z][^\]\n]{1,40}\]|\{\{?[^}\n]{1,40}\}|<[A-Za-z][A-Za-z _]{1,30}>|\bXX+\b|\bTBD\b")
+
+
 def question_count(text: str) -> int:
     return text.count("?")
 
@@ -122,6 +125,9 @@ def check_message(text: str, *, corpus: str, max_words: int, max_questions: int 
         problems.append(f"too long ({word_count(text)} words > {max_words})")
     if word_count(text) < min_words:
         problems.append("too short")
+    ph = PLACEHOLDER.search(text)
+    if ph:
+        problems.append(f"placeholder left in: {ph.group(0)}")
     hits = forbidden_hits(text)
     if hits:
         problems.append(f"forbidden phrases: {', '.join(hits[:4])}")

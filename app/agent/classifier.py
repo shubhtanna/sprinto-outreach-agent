@@ -186,6 +186,7 @@ FALLBACK = [   # used only when no model answers; order matters
     ("needs_internal_check", r"\bcheck with (?:my|the|our)\b|\bdiscuss (?:internally|with)\b|\brun (?:it|this) by\b|\bget back to you\b"),
     ("send_info", r"\bsend (?:me |us |over |across )?(?:a |an |some |the |more )?(?:info\w*|details?|deck|brochure|overview|material|one-pager)\b|\btell me more\b|\bmore details\b"),
     ("comparing", r"\blooked at\b|\bcompar(?:e|ing)\b|\bdifferent from\b|\bhow (?:is this|are you|do you) differ|\bnot sure\b"),
+    ("wants_call", r"\b(?:schedule|set up|book|arrange|find)\b.{0,20}\b(?:something|a call|a chat|a time|time|a meeting|a slot)\b"),
     ("question", r"\?"),
     ("wants_call", r"\bsounds (?:good|great|interesting)\b|\blet'?s (?:talk|chat|connect|do it)\b|\binterested\b|\bhappy to (?:talk|chat|connect|meet)\b|\bsure\b|\bschedule\b|\bsend (?:me )?(?:some )?times\b|\byes\b|\bopen to\b"),
 ]
@@ -210,7 +211,8 @@ def fallback(text: str, state: str = "awaiting_reply") -> Reading:
         sub, m = "low_content", None
     else:
         sub, m = "unclear", None
-    if state == "booked" and sub in ("wants_call", "low_content"):
+    if state == "booked" and (sub in ("wants_call", "low_content") or
+                              (sub == "unclear" and re.search(r"\bthanks?\b|\bsee you\b|\bperfect\b|\bgreat\b|\btalk (?:then|soon)\b|\blooking forward\b", low))):
         sub = "confirmation"
     q = text[m.start():m.end()] if m and m.end() <= len(text) else text.strip()[:120]
     return Reading(SUBS[sub], sub, "Matched by keyword rules (the AI model was unavailable).", q.strip() or text.strip()[:120], 0.6, source="fallback")
