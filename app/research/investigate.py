@@ -29,6 +29,7 @@ PAGE_PROMPT = """Company: {company} ({website}). Page type: {kind}. URL: {url}
 
 Return JSON:
 {{"one_liner": "<what they sell and to whom, max 15 words, or null>",
+ "product_type": {{"value": "software"|"hardware"|"services"|"consumer"|null, "quote": "<exact quote showing what customers buy>"}},
  "b2b": {{"value": true|false|null, "quote": "<exact quote showing what the product is and who buys it, or null>"}},
  "certification": {{"status": "certified"|"in_progress"|null, "frameworks": ["SOC 2"|"ISO 27001"|"HIPAA"|"GDPR"|"PCI DSS"],
                    "quote": "<exact quote or null>"}},
@@ -38,7 +39,8 @@ Return JSON:
  "funding_stage": {{"value": "Seed"|"Series A"|"Series B"|"Series C"|"Series D+"|"Public"|null, "quote": "<exact quote or null>"}},
  "regulated_data": {{"areas": ["Healthcare (HIPAA)"|"Financial services"|"HR & employee data"|"Public sector"], "quote": "<exact quote or null>"}},
  "people": [{{"name": "...", "title": "..."}}]}}
-Rules: b2b is true only if the main product is SOFTWARE (SaaS, platform, API) sold to businesses; false if it is hardware, a consumer
+Rules: product_type is what customers mainly PAY for. Machines, devices, chips, quantum computers, drones and coatings are hardware even if
+software comes with them. A software platform is software even if it serves a physical industry. b2b is true only if the main product is SOFTWARE (SaaS, platform, API) sold to businesses; false if it is hardware, a consumer
 product, or mainly a service; null if the page doesn't show it. is_compliance_vendor means security-compliance automation (SOC 2, ISO 27001).
 "certified" only if THIS company states it holds a certification now (not its customers). GDPR mentioned in a
 cookie notice is not a certification. people = leaders who work at {company}; never customers quoted in testimonials.

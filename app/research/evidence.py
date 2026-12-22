@@ -287,6 +287,9 @@ def merge_llm(ev: dict, out: dict, page_text: str, url: str, kind: str) -> list[
     if out.get("one_liner") and not ev["one_liner"]:
         ev["one_liner"] = str(out["one_liner"])[:160]
     b = out.get("b2b") or {}
+    pt = out.get("product_type") or {}
+    if isinstance(pt, dict) and pt.get("value") in ("hardware", "services", "consumer"):
+        b = {"value": False, "quote": pt.get("quote") or ""}        # sold to businesses, but not software
     if isinstance(b, dict) and b.get("value") in (True, False) and not ev["b2b"].get("by_model"):
         quote = q(b.get("quote"))
         if kind in ("home", "about", "product"):       # the model read the page; that beats counting words, and later pages
