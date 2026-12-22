@@ -173,7 +173,7 @@ def extract_rules(ev: dict, text: str, url: str, kind: str, company: str = "") -
         if m:
             ev["competitor"] = {"value": True, "evidence": [{"text": snippet(text, m), "url": url}]}
     # --- B2B vs consumer
-    if kind in ("home", "about", "product"):
+    if kind in ("home", "about", "product") and not ev["b2b"].get("by_model"):
         pos = len(B2B_POS.findall(text[:8000]))
         neg = len(CONSUMER.findall(text[:8000]))
         if neg >= 2 and neg > pos:
@@ -240,6 +240,11 @@ def size_label(ev: dict) -> str | None:
     return f"{r[0]}-{r[1]} staff" if r else f"{ev['size']['value']} staff" if ev["size"]["value"] else None
 
 
+def clean_title(t: str) -> str:
+    """'Security Architect at NetBox Labs - United States' -> 'Security Architect'"""
+    return re.split(r"\s+(?:at|in|@)\s+|\s[|\u2013\u2014\u00b7-]\s|\s+jobs?\b|,\s", t.strip(), maxsplit=1, flags=re.I)[0].strip() or t.strip()
+
+
 def apply_jobs(ev: dict, titles: list[str], url: str, *, authoritative: bool, page_text: str = "",
                descriptions: list[str] | None = None) -> None:
     if authoritative or len(titles) >= 3:
@@ -247,6 +252,7 @@ def apply_jobs(ev: dict, titles: list[str], url: str, *, authoritative: bool, pa
         ev["stage"]["open_roles"] = max(cur, len(titles))
         if len(titles) >= 5:
             add_quote(ev["stage"], f"{len(titles)} open roles listed", url)
+    titles = [clean_title(t) for t in titles] if url and "linkedin" in url or not authoritative and len(titles) < 8 and not page_text else titles
     for dim, pat in (("compliance_hiring", COMPLIANCE_ROLE), ("security_hiring", SECURITY_ROLE),
                      ("enterprise_sales_hiring", ENT_SALES_ROLE)):
         hits = [t for t in titles if pat.search(t) and not (dim == "security_hiring" and COMPLIANCE_ROLE.search(t))]
@@ -281,13 +287,15 @@ def merge_llm(ev: dict, out: dict, page_text: str, url: str, kind: str) -> list[
     if out.get("one_liner") and not ev["one_liner"]:
         ev["one_liner"] = str(out["one_liner"])[:160]
     b = out.get("b2b") or {}
-    if isinstance(b, dict) and b.get("value") in (True, False):
+    if isinstance(b, dict) and b.get("value") in (True, False) and not ev["b2b"].get("by_model"):
         quote = q(b.get("quote"))
-        if quote:
-            if kind in ("home", "about", "product"):   # it read the page; that beats counting words
-                ev["b2b"] = {"value": b["value"], "evidence": [{"text": quote[:300], "url": url}]}
-            else:
-                set_bool(ev["b2b"], b["value"], quote, url)
+        if kind in ("home", "about", "product"):       # the model read the page; that beats counting words, and later pages
+            if quote:
+                ev["b2b"] = {"value": b["value"], "evidence": [{"text": quote[:300], "url": url}], "by_model": True}
+            elif b["value"] is False:                  # it says "not software" but gave no usable quote: a person decides
+                ev["b2b"] = {"value": None, "evidence": [], "by_model": True}
+        elif quote:
+            set_bool(ev["b2b"], b["value"], quote, url)
     c = out.get("certification") or {}
     if isinstance(c, dict) and c.get("status") in ("certified", "in_progress"):
         quote = q(c.get("quote"))

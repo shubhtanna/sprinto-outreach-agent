@@ -56,8 +56,10 @@ DEFAULT_PATHS = {"certified": ["/security", "/trust"], "b2b": ["/about"], "stage
 ATS = re.compile(r"(boards\.greenhouse\.io|job-boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com|apply\.workable\.com)/([A-Za-z0-9_.-]+)")
 
 
-def same_name_only(name: str, text: str) -> bool:
+def same_name_only(name: str, text: str, domain: str = "") -> bool:
     """'Security Engineer at Crux' yes, 'Security Engineer at Crux Security' no: that is another company."""
+    if re.search(r"(?<!\w)" + re.escape(name) + r"\s+AI\b", text or "") and not domain.endswith(".ai"):
+        return False
     hits = re.findall(r"(?<![\w])" + re.escape(name) + r"(?!\w)[ ]?([A-Z][a-z]+)?", text or "", re.I if name.islower() else 0)
     return bool(hits) and any(h in ("", "Inc", "Ltd", "Jobs", "Careers", "Is", "Labs", "Technologies", "In", "On") for h in hits) and \
         not any(h in ("Security", "Informatics", "Group", "Capital", "Consulting", "Health", "Systems", "Partners", "Solutions", "Media") for h in hits)
@@ -226,7 +228,7 @@ class Investigation:
                          f'(compliance OR GRC OR "SOC 2" OR security OR risk)') or []
             titles, src = [], ""
             for r in res[:6]:
-                if same_name_only(self.name, r["title"]) or (not mentions(self.name, r["title"]) and same_name_only(self.name, r["snippet"])):
+                if same_name_only(self.name, r["title"], self.domain) or (not mentions(self.name, r["title"]) and same_name_only(self.name, r["snippet"], self.domain)):
                     src = src or r["link"]
                     t = re.split(r"\s[-|·]\s", r["title"])[0].strip()
                     if 4 < len(t) < 90 and not re.search(r"\bjobs?\b at|\bjobs in\b", t, re.I):

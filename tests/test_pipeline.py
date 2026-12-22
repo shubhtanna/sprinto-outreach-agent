@@ -126,3 +126,15 @@ def test_size_ranges_and_namesake_pages():
     from app.research.investigate import same_name_only as same
     assert same("Crux", "Security Engineer - Crux | LinkedIn") and same("Crux", "Crux is hiring a GRC Analyst") and same("NetBox Labs", "Security Architect at NetBox Labs")
     assert not same("Crux", "Security Engineer at Crux Security") and not same("Crux", "Analyst, Crux Informatics")
+    assert not same("Crux", "Principal Security Engineer at Crux AI", "crux.com") and same("Brico", "Analyst at Brico AI", "brico.ai")
+    assert E.clean_title("Security Architect at NetBox Labs — United States") == "Security Architect" and E.clean_title("GRC Analyst") == "GRC Analyst"
+
+
+def test_hardware_companies_are_not_saas_whatever_the_word_count_says():
+    from app import llm
+    from app.icp.decide import decide, facts_from_evidence
+    for quote, want in (("workflow platform for finance teams", "not B2B SaaS"), ("a quote that is not on the page", None)):
+        llm.set_fake(lambda task, prompt, meta: {"b2b": {"value": False, "quote": quote}} if task == "page" else None)
+        with W.FakeWeb({"acme.com": good("Acme")}):
+            d = decide(facts_from_evidence(investigate("Acme", "https://acme.com", stage="Series A").ev))
+        assert not d.shortlisted and d.reason == want and d.status == ("dropped" if want else "manual_review")

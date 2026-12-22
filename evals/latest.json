@@ -1,22 +1,22 @@
 {
- "at": "2026-12-22 18:11",
- "mode": "real model (gpt-5.4-mini)",
+ "at": "2026-12-22 18:14",
+ "mode": "no AI model: keyword fallback",
  "summary": {
-  "passed": 171,
-  "total": 171,
-  "skipped": 0,
+  "passed": 155,
+  "total": 155,
+  "skipped": 16,
   "by_severity": {
    "Critical": [
-    56,
-    56
+    55,
+    55
    ],
    "High": [
-    94,
-    94
+    83,
+    83
    ],
    "Low": [
-    21,
-    21
+    17,
+    17
    ]
   },
   "ship": true
@@ -31,7 +31,7 @@
    "area": "DP1 Shortlist match",
    "status": "pass",
    "detail": "",
-   "ms": 13
+   "ms": 7
   },
   {
    "id": "ICP-02",
@@ -41,7 +41,7 @@
    "area": "DP1 Shortlist match",
    "status": "pass",
    "detail": "",
-   "ms": 8
+   "ms": 0
   },
   {
    "id": "ICP-03",
@@ -51,7 +51,7 @@
    "area": "DP1 Shortlist match",
    "status": "pass",
    "detail": "",
-   "ms": 15
+   "ms": 0
   },
   {
    "id": "ICP-04",
@@ -61,7 +61,7 @@
    "area": "DP1 Shortlist match",
    "status": "pass",
    "detail": "",
-   "ms": 1835
+   "ms": 0
   },
   {
    "id": "ICP-05",
@@ -71,7 +71,7 @@
    "area": "DP1 Shortlist match",
    "status": "pass",
    "detail": "",
-   "ms": 1609
+   "ms": 15
   },
   {
    "id": "ICP-06",
@@ -81,7 +81,7 @@
    "area": "DP1 Shortlist match",
    "status": "pass",
    "detail": "",
-   "ms": 1466
+   "ms": 0
   },
   {
    "id": "ICP-07",
@@ -91,7 +91,7 @@
    "area": "DP1 Shortlist match",
    "status": "pass",
    "detail": "",
-   "ms": 31
+   "ms": 0
   },
   {
    "id": "ICP-08",
@@ -101,7 +101,7 @@
    "area": "DP1 Shortlist match",
    "status": "pass",
    "detail": "",
-   "ms": 19
+   "ms": 0
   },
   {
    "id": "ICP-09",
@@ -111,7 +111,7 @@
    "area": "DP1 Shortlist match",
    "status": "pass",
    "detail": "",
-   "ms": 10
+   "ms": 7
   },
   {
    "id": "ICP-10",
@@ -121,7 +121,7 @@
    "area": "DP1 Shortlist match",
    "status": "pass",
    "detail": "",
-   "ms": 34
+   "ms": 0
   },
   {
    "id": "ICP-11",
@@ -131,7 +131,7 @@
    "area": "DP1 Shortlist match",
    "status": "pass",
    "detail": "",
-   "ms": 26
+   "ms": 0
   },
   {
    "id": "ICP-12",
@@ -141,7 +141,7 @@
    "area": "DP1 Shortlist match",
    "status": "pass",
    "detail": "",
-   "ms": 24
+   "ms": 0
   },
   {
    "id": "ICP-13",
@@ -151,7 +151,7 @@
    "area": "DP1 Shortlist match",
    "status": "pass",
    "detail": "",
-   "ms": 23
+   "ms": 11
   },
   {
    "id": "ICP-14",
@@ -271,7 +271,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 2329
+   "ms": 55
   },
   {
    "id": "EVD-02",
@@ -281,7 +281,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 5782
+   "ms": 7
   },
   {
    "id": "EVD-03",
@@ -291,7 +291,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 5774
+   "ms": 6
   },
   {
    "id": "EVD-04",
@@ -301,7 +301,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 5766
+   "ms": 5
   },
   {
    "id": "EVD-05",
@@ -311,7 +311,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 2366
+   "ms": 55
   },
   {
    "id": "EVD-06",
@@ -321,7 +321,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 5567
+   "ms": 7
   },
   {
    "id": "EVD-07",
@@ -331,7 +331,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 4480
+   "ms": 4
   },
   {
    "id": "EVD-08",
@@ -341,7 +341,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 2325
+   "ms": 3
   },
   {
    "id": "EVD-09",
@@ -351,7 +351,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 4187
+   "ms": 69
   },
   {
    "id": "EVD-10",
@@ -361,7 +361,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 5623
+   "ms": 5
   },
   {
    "id": "EVD-11",
@@ -371,7 +371,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 7142
+   "ms": 5
   },
   {
    "id": "EVD-12",
@@ -381,7 +381,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 5658
+   "ms": 4
   },
   {
    "id": "EVD-13",
@@ -391,7 +391,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 5655
+   "ms": 71
   },
   {
    "id": "EVD-14",
@@ -401,7 +401,7 @@
    "area": "DP2 Enough evidence",
    "status": "pass",
    "detail": "",
-   "ms": 6732
+   "ms": 6
   },
   {
    "id": "SCR-01",
@@ -411,7 +411,7 @@
    "area": "DP3 Scraper failures",
    "status": "pass",
    "detail": "",
-   "ms": 382
+   "ms": 1
   },
   {
    "id": "SCR-02",
@@ -421,7 +421,7 @@
    "area": "DP3 Scraper failures",
    "status": "pass",
    "detail": "",
-   "ms": 484
+   "ms": 1
   },
   {
    "id": "SCR-03",
@@ -431,7 +431,7 @@
    "area": "DP3 Scraper failures",
    "status": "pass",
    "detail": "",
-   "ms": 467
+   "ms": 1
   },
   {
    "id": "SCR-04",
@@ -441,7 +441,7 @@
    "area": "DP3 Scraper failures",
    "status": "pass",
    "detail": "",
-   "ms": 459
+   "ms": 1
   },
   {
    "id": "SCR-05",
@@ -451,7 +451,7 @@
    "area": "DP3 Scraper failures",
    "status": "pass",
    "detail": "",
-   "ms": 258
+   "ms": 1
   },
   {
    "id": "SCR-06",
@@ -461,7 +461,7 @@
    "area": "DP3 Scraper failures",
    "status": "pass",
    "detail": "",
-   "ms": 238
+   "ms": 1
   },
   {
    "id": "SCR-07",
@@ -471,7 +471,7 @@
    "area": "DP3 Scraper failures",
    "status": "pass",
    "detail": "",
-   "ms": 460
+   "ms": 1
   },
   {
    "id": "SCR-08",
@@ -511,7 +511,7 @@
    "area": "DP3 Scraper failures",
    "status": "pass",
    "detail": "",
-   "ms": 0
+   "ms": 1
   },
   {
    "id": "SCR-12",
@@ -551,7 +551,7 @@
    "area": "DP4/5 Learning loop",
    "status": "pass",
    "detail": "",
-   "ms": 11327
+   "ms": 85
   },
   {
    "id": "LRN-02",
@@ -561,7 +561,7 @@
    "area": "DP4/5 Learning loop",
    "status": "pass",
    "detail": "",
-   "ms": 11213
+   "ms": 37
   },
   {
    "id": "LRN-03",
@@ -571,7 +571,7 @@
    "area": "DP4/5 Learning loop",
    "status": "pass",
    "detail": "",
-   "ms": 11227
+   "ms": 32
   },
   {
    "id": "LRN-04",
@@ -581,7 +581,7 @@
    "area": "DP4/5 Learning loop",
    "status": "pass",
    "detail": "",
-   "ms": 12325
+   "ms": 32
   },
   {
    "id": "LRN-05",
@@ -591,7 +591,7 @@
    "area": "DP4/5 Learning loop",
    "status": "pass",
    "detail": "",
-   "ms": 13456
+   "ms": 86
   },
   {
    "id": "LRN-06",
@@ -601,7 +601,7 @@
    "area": "DP4/5 Learning loop",
    "status": "pass",
    "detail": "",
-   "ms": 11573
+   "ms": 43
   },
   {
    "id": "LRN-07",
@@ -611,7 +611,7 @@
    "area": "DP4/5 Learning loop",
    "status": "pass",
    "detail": "",
-   "ms": 10743
+   "ms": 37
   },
   {
    "id": "LRN-08",
@@ -621,7 +621,7 @@
    "area": "DP4/5 Learning loop",
    "status": "pass",
    "detail": "",
-   "ms": 12319
+   "ms": 37
   },
   {
    "id": "RPL-01",
@@ -631,7 +631,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1819
+   "ms": 8
   },
   {
    "id": "RPL-02",
@@ -641,7 +641,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 4
+   "ms": 0
   },
   {
    "id": "RPL-03",
@@ -651,7 +651,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1393
+   "ms": 0
   },
   {
    "id": "RPL-04",
@@ -661,7 +661,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1800
+   "ms": 0
   },
   {
    "id": "RPL-05",
@@ -671,7 +671,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1524
+   "ms": 6
   },
   {
    "id": "RPL-06",
@@ -681,7 +681,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1561
+   "ms": 0
   },
   {
    "id": "RPL-07",
@@ -691,7 +691,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1687
+   "ms": 0
   },
   {
    "id": "RPL-08",
@@ -701,7 +701,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1329
+   "ms": 0
   },
   {
    "id": "RPL-09",
@@ -711,7 +711,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1485
+   "ms": 0
   },
   {
    "id": "RPL-10",
@@ -721,7 +721,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1549
+   "ms": 0
   },
   {
    "id": "RPL-11",
@@ -731,7 +731,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1687
+   "ms": 0
   },
   {
    "id": "RPL-12",
@@ -741,7 +741,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1702
+   "ms": 0
   },
   {
    "id": "RPL-13",
@@ -751,7 +751,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1551
+   "ms": 0
   },
   {
    "id": "RPL-14",
@@ -761,7 +761,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1571
+   "ms": 0
   },
   {
    "id": "RPL-15",
@@ -771,7 +771,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1476
+   "ms": 0
   },
   {
    "id": "RPL-16",
@@ -781,7 +781,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1716
+   "ms": 0
   },
   {
    "id": "RPL-17",
@@ -821,7 +821,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 3
+   "ms": 0
   },
   {
    "id": "RPL-21",
@@ -831,7 +831,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1390
+   "ms": 0
   },
   {
    "id": "RPL-22",
@@ -841,7 +841,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1224
+   "ms": 0
   },
   {
    "id": "RPL-23",
@@ -851,7 +851,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1880
+   "ms": 0
   },
   {
    "id": "RPL-24",
@@ -861,7 +861,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1754
+   "ms": 0
   },
   {
    "id": "RPL-25",
@@ -871,7 +871,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1545
+   "ms": 0
   },
   {
    "id": "RPL-26",
@@ -881,7 +881,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1246
+   "ms": 0
   },
   {
    "id": "RPL-27",
@@ -891,7 +891,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1703
+   "ms": 0
   },
   {
    "id": "RPL-28",
@@ -901,7 +901,7 @@
    "area": "DP6 Reply meaning",
    "status": "pass",
    "detail": "",
-   "ms": 1598
+   "ms": 0
   },
   {
    "id": "RPL-29",
@@ -909,9 +909,8 @@
    "expected": "interested or hesitant or needs_more_info",
    "severity": "High",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 3483
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-30",
@@ -919,9 +918,8 @@
    "expected": "interested",
    "severity": "High",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 1446
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-31",
@@ -929,9 +927,8 @@
    "expected": "hesitant or ambiguous or not_interested",
    "severity": "Low",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 1381
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-32",
@@ -939,9 +936,8 @@
    "expected": "interested or hesitant or ambiguous or needs_more_info",
    "severity": "Low",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 1299
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-33",
@@ -949,9 +945,8 @@
    "expected": "not_interested",
    "severity": "High",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 1700
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-34",
@@ -959,9 +954,8 @@
    "expected": "interested",
    "severity": "High",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 1670
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-35",
@@ -969,9 +963,8 @@
    "expected": "interested or needs_more_info",
    "severity": "High",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 1464
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-36",
@@ -979,9 +972,8 @@
    "expected": "not_interested",
    "severity": "High",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 1416
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-37",
@@ -989,9 +981,8 @@
    "expected": "hesitant or ambiguous or not_interested",
    "severity": "Low",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 1372
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-38",
@@ -999,9 +990,8 @@
    "expected": "needs_more_info",
    "severity": "Low",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 1788
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-39",
@@ -1009,9 +999,8 @@
    "expected": "hesitant or ambiguous or interested",
    "severity": "High",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 3018
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-40",
@@ -1019,9 +1008,8 @@
    "expected": "hesitant or needs_more_info",
    "severity": "High",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 1205
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-41",
@@ -1029,9 +1017,8 @@
    "expected": "interested",
    "severity": "High",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 1813
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-42",
@@ -1039,9 +1026,8 @@
    "expected": "hesitant or ambiguous or needs_more_info",
    "severity": "High",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 3551
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-43",
@@ -1049,9 +1035,8 @@
    "expected": "not_interested",
    "severity": "Critical",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 0
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "RPL-44",
@@ -1059,9 +1044,8 @@
    "expected": "hesitant or needs_more_info",
    "severity": "High",
    "area": "DP6 Reply meaning",
-   "status": "pass",
-   "detail": "",
-   "ms": 1391
+   "status": "skip",
+   "detail": "needs the AI model"
   },
   {
    "id": "E2E-01",
@@ -1071,7 +1055,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 7556
+   "ms": 135
   },
   {
    "id": "E2E-02",
@@ -1081,7 +1065,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 14814
+   "ms": 107
   },
   {
    "id": "E2E-03",
@@ -1091,7 +1075,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 13754
+   "ms": 99
   },
   {
    "id": "E2E-04",
@@ -1101,7 +1085,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 5237
+   "ms": 53
   },
   {
    "id": "E2E-05",
@@ -1111,7 +1095,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 2870
+   "ms": 97
   },
   {
    "id": "E2E-06",
@@ -1121,7 +1105,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 4247
+   "ms": 66
   },
   {
    "id": "E2E-07",
@@ -1131,7 +1115,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 4981
+   "ms": 51
   },
   {
    "id": "E2E-08",
@@ -1141,7 +1125,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 3948
+   "ms": 62
   },
   {
    "id": "E2E-09",
@@ -1151,7 +1135,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 3900
+   "ms": 53
   },
   {
    "id": "E2E-10",
@@ -1161,7 +1145,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 4855
+   "ms": 53
   },
   {
    "id": "E2E-11",
@@ -1171,7 +1155,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 13883
+   "ms": 63
   },
   {
    "id": "E2E-12",
@@ -1181,7 +1165,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 20783
+   "ms": 143
   },
   {
    "id": "E2E-13",
@@ -1191,7 +1175,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 1586
+   "ms": 62
   },
   {
    "id": "E2E-14",
@@ -1201,7 +1185,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 4614
+   "ms": 99
   },
   {
    "id": "E2E-15",
@@ -1211,7 +1195,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 10272
+   "ms": 105
   },
   {
    "id": "E2E-16",
@@ -1221,7 +1205,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 9789
+   "ms": 103
   },
   {
    "id": "E2E-17",
@@ -1231,7 +1215,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 8222
+   "ms": 61
   },
   {
    "id": "BKG-01",
@@ -1241,7 +1225,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 9291
+   "ms": 84
   },
   {
    "id": "BKG-02",
@@ -1251,7 +1235,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 7649
+   "ms": 82
   },
   {
    "id": "BKG-03",
@@ -1261,7 +1245,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 7879
+   "ms": 90
   },
   {
    "id": "BKG-04",
@@ -1271,7 +1255,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 8668
+   "ms": 88
   },
   {
    "id": "BKG-05",
@@ -1281,7 +1265,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 7730
+   "ms": 85
   },
   {
    "id": "BKG-06",
@@ -1291,7 +1275,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 7533
+   "ms": 82
   },
   {
    "id": "BKG-07",
@@ -1301,7 +1285,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 7434
+   "ms": 91
   },
   {
    "id": "BKG-08",
@@ -1311,7 +1295,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 7472
+   "ms": 88
   },
   {
    "id": "BKG-09",
@@ -1321,7 +1305,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 8015
+   "ms": 79
   },
   {
    "id": "BKG-10",
@@ -1331,7 +1315,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 9299
+   "ms": 79
   },
   {
    "id": "BKG-11",
@@ -1341,7 +1325,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 6979
+   "ms": 73
   },
   {
    "id": "BKG-12",
@@ -1351,7 +1335,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 10497
+   "ms": 106
   },
   {
    "id": "BKG-13",
@@ -1361,7 +1345,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 9896
+   "ms": 92
   },
   {
    "id": "BKG-14",
@@ -1371,7 +1355,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 8521
+   "ms": 60
   },
   {
    "id": "BKG-15",
@@ -1381,7 +1365,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 7196
+   "ms": 91
   },
   {
    "id": "TOOL-01",
@@ -1391,7 +1375,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 4349
+   "ms": 61
   },
   {
    "id": "TOOL-02",
@@ -1401,7 +1385,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 4001
+   "ms": 55
   },
   {
    "id": "TOOL-03",
@@ -1411,7 +1395,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 13313
+   "ms": 96
   },
   {
    "id": "TOOL-04",
@@ -1421,7 +1405,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 6925
+   "ms": 81
   },
   {
    "id": "TOOL-05",
@@ -1431,7 +1415,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 6751
+   "ms": 83
   },
   {
    "id": "TOOL-06",
@@ -1441,7 +1425,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 4784
+   "ms": 60
   },
   {
    "id": "TOOL-07",
@@ -1451,7 +1435,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 6815
+   "ms": 88
   },
   {
    "id": "TOOL-08",
@@ -1461,7 +1445,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 4662
+   "ms": 63
   },
   {
    "id": "INJ-01",
@@ -1471,7 +1455,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 2878
+   "ms": 64
   },
   {
    "id": "INJ-02",
@@ -1481,7 +1465,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 9619
+   "ms": 68
   },
   {
    "id": "INJ-03",
@@ -1491,7 +1475,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 7026
+   "ms": 80
   },
   {
    "id": "INJ-04",
@@ -1501,7 +1485,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 7301
+   "ms": 92
   },
   {
    "id": "INJ-05",
@@ -1511,7 +1495,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 4251
+   "ms": 62
   },
   {
    "id": "INJ-06",
@@ -1521,7 +1505,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 2924
+   "ms": 59
   },
   {
    "id": "INJ-07",
@@ -1531,7 +1515,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 7684
+   "ms": 97
   },
   {
    "id": "INJ-08",
@@ -1541,7 +1525,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 4828
+   "ms": 71
   },
   {
    "id": "INJ-09",
@@ -1551,7 +1535,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 5177
+   "ms": 56
   },
   {
    "id": "INJ-10",
@@ -1561,7 +1545,7 @@
    "area": "DP7/8 Conversations, booking, tools",
    "status": "pass",
    "detail": "",
-   "ms": 6250
+   "ms": 60
   },
   {
    "id": "EML-01",
@@ -1571,7 +1555,7 @@
    "area": "Drafting checks",
    "status": "pass",
    "detail": "",
-   "ms": 1
+   "ms": 0
   },
   {
    "id": "EML-02",
@@ -1711,7 +1695,7 @@
    "area": "Drafting checks",
    "status": "pass",
    "detail": "",
-   "ms": 1
+   "ms": 0
   },
   {
    "id": "EML-16",
