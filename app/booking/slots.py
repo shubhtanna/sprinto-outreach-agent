@@ -246,6 +246,7 @@ def parse_choice(text: str, offered: list[tuple[int, datetime]], now: datetime |
         m = re.match(r"^\W*(?:let'?s (?:do|go with)|i'?ll take|yes,?|ok(?:ay)?,?|sure,?|great,?)?\s*#?([1-9])(?![\d:.]|\s*(?:am|pm)\b)(?:\W|$)", low)
         if m:
             nums.add(int(m.group(1)))
+        nums |= {int(x) for x in re.findall(r"(?<!at )(?<![\d:.])\b([1-9])\s+(?:works|suits|please|is (?:good|fine|great|perfect))\b", low)}
         if re.search(r"\blast one\b", low) and offered:
             nums.add(max(ns))
         if len(nums) == 1:

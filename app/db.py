@@ -297,6 +297,7 @@ def init_db(url: str | None = None):
         def _pragma(conn, _):  # noqa: ANN001
             cur = conn.cursor()
             cur.execute("PRAGMA journal_mode=WAL")
+            cur.execute("PRAGMA synchronous=NORMAL")
             cur.execute("PRAGMA foreign_keys=ON")
             cur.close()
     Base.metadata.create_all(_engine)

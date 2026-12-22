@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import base64
+import itertools
 import re
 import threading
 from dataclasses import dataclass, field
@@ -145,6 +146,9 @@ def parse_gmail(m: dict) -> Inbound:
                    at=datetime.fromtimestamp(int(m.get("internalDate", 0)) / 1000, timezone.utc))
 
 
+_ids = itertools.count(1)
+
+
 class FakeProvider:
     """In-memory mailbox. Evals read `.sent` and inject replies with `.receive`."""
     name = "fake"
@@ -152,7 +156,6 @@ class FakeProvider:
     def __init__(self):
         self.sent: list[dict] = []
         self.inbox: list[Inbound] = []
-        self.n = 0
         self.lock = threading.Lock()
 
     def ready(self) -> str | None:
@@ -160,8 +163,8 @@ class FakeProvider:
 
     def send(self, subject: str, body: str, *, thread_id: str | None = None, in_reply_to: str | None = None) -> Sent:
         with self.lock:
-            self.n += 1
-            s = Sent(f"m{self.n}", thread_id or f"g{self.n}", f"<out{self.n}@fake>")
+            n = next(_ids)
+            s = Sent(f"m{n}", thread_id or f"g{n}", f"<out{n}@fake>")
             self.sent.append({"to": RECIPIENT, "subject": subject, "body": body, "thread_id": s.thread_id,
                               "id": s.provider_id, "rfc_id": s.rfc_id, "in_reply_to": in_reply_to})
             return s
@@ -175,8 +178,8 @@ class FakeProvider:
     def receive(self, text: str, thread_id: str | None = None, *, subject: str = "Re:", from_addr: str = RECIPIENT,
                 headers: dict | None = None, html: str = "", refs: list[str] | None = None, mid: str | None = None) -> Inbound:
         with self.lock:
-            self.n += 1
-            m = Inbound(mid or f"in{self.n}", thread_id, from_addr, subject, text, html, f"<in{self.n}@fake>", refs or [],
+            n = next(_ids)
+            m = Inbound(mid or f"in{n}", thread_id, from_addr, subject, text, html, f"<in{n}@fake>", refs or [],
                         headers or {}, utcnow())
             self.inbox.append(m)
             return m

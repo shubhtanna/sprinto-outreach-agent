@@ -184,8 +184,8 @@ FALLBACK = [   # used only when no model answers; order matters
     ("vague_timing", r"\bmaybe\b.{0,40}\b(?:next|later|quarter|year|month)\b|\blet'?s see how\b|\bwe'?ll see\b|\bat some point\b"),
     ("decline", r"\bnot interested\b|\bno,? thank|\bnot a fit\b|\bnot (?:currently )?looking\b|\bwe'?ll pass\b|\bno need\b|\bpass on this\b"),
     ("needs_internal_check", r"\bcheck with (?:my|the|our)\b|\bdiscuss (?:internally|with)\b|\brun (?:it|this) by\b|\bget back to you\b"),
-    ("comparing", r"\blooked at\b|\bcompar(?:e|ing)\b|\bdifferent from\b|\bhow (?:is this|are you|do you) differ|\bnot sure\b"),
     ("send_info", r"\bsend (?:me |us |over |across )?(?:a |an |some |the |more )?(?:info\w*|details?|deck|brochure|overview|material|one-pager)\b|\btell me more\b|\bmore details\b"),
+    ("comparing", r"\blooked at\b|\bcompar(?:e|ing)\b|\bdifferent from\b|\bhow (?:is this|are you|do you) differ|\bnot sure\b"),
     ("question", r"\?"),
     ("wants_call", r"\bsounds (?:good|great|interesting)\b|\blet'?s (?:talk|chat|connect|do it)\b|\binterested\b|\bhappy to (?:talk|chat|connect|meet)\b|\bsure\b|\bschedule\b|\bsend (?:me )?(?:some )?times\b|\byes\b|\bopen to\b"),
 ]
