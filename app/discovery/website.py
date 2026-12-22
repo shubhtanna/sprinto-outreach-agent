@@ -51,7 +51,7 @@ def check(url: str, name: str, context: str = "", need_context: bool = False) ->
     if not norm:
         return None
     p = urlparse(norm)
-    page = F.fetch(f"https://{p.hostname}", respect_robots=False)
+    page = F.fetch(f"https://{p.hostname}", respect_robots=False, timeout=9)
     if not page.ok or _blocked(page.final_url or norm):
         return None
     if not name_matches(name, page):

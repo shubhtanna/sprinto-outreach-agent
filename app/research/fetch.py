@@ -166,15 +166,16 @@ def _render_js(url: str) -> str | None:
         return None
 
 
-def fetch(url: str, *, respect_robots: bool = True, render_js: bool = True) -> Page:
+def fetch(url: str, *, respect_robots: bool = True, render_js: bool = True, timeout: float | None = None) -> Page:
     page = Page(url=url)
     if respect_robots and not robots_allowed(url):
         page.status, page.note = "blocked", "disallowed by robots.txt"
         return page
-    deadline = time.monotonic() + settings.fetch_timeout
+    timeout = timeout or settings.fetch_timeout
+    deadline = time.monotonic() + timeout
     try:
         with client() as c:
-            with c.stream("GET", url) as r:
+            with c.stream("GET", url, timeout=timeout) as r:
                 page.http_status = r.status_code
                 page.final_url = str(r.url)
                 page.content_type = r.headers.get("content-type", "").lower()

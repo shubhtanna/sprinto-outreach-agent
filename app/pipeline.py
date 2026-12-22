@@ -29,7 +29,7 @@ from app.research import investigate as R
 from app.timeutil import utcnow
 
 _run_lock = threading.Lock()
-WORKERS = 4
+WORKERS = 6
 
 
 def is_running() -> bool:
@@ -169,22 +169,43 @@ def _discover(lookback: int | None = None) -> list[stage1.Candidate]:
     return passed
 
 
-def _resolve_and_shortlist(run_id: int, cands: list[stage1.Candidate], want: int) -> tuple[list, list]:
-    """Take candidates in order until `want` have a working website. Returns (picked ids, leftover candidates)."""
-    picked, i = [], 0
+def _work_through(run_id: int, cands: list[stage1.Candidate], want: int) -> tuple[int, int, list[stage1.Candidate]]:
+    """Several companies at a time: find the website, shortlist, research, decide. Research starts the moment a company
+    is shortlisted, so both counters move together. Returns (shortlisted, fits, candidates not used)."""
+    lock, queue, back = threading.Lock(), list(cands), []
     _, domains = _seen()
-    while i < len(cands) and len(picked) < want:
-        c = cands[i]
-        i += 1
-        site, home, _how = website.resolve(c.company, hint=c.website, context=f"{c.one_liner or ''} {c.item.title}")
-        if not site:
-            emit("no_website", f"{c.company}: website not found, skipped (add it by hand if needed)")
-            continue
-        if F.domain_of(site) in domains:
-            continue
-        domains.add(F.domain_of(site))
-        picked.append((_shortlist(run_id, c.company, site, c), home))
-    return picked, cands[i:]
+    n = {"short": 0, "fits": 0}
+
+    def work() -> None:
+        while True:
+            with lock:
+                if not queue or n["short"] >= want:
+                    return
+                c = queue.pop(0)
+            try:
+                site, home, _how = website.resolve(c.company, hint=c.website, context=f"{c.one_liner or ''} {c.item.title}")
+            except Exception:  # noqa: BLE001 - one odd website must not stop the others
+                site = None
+            if not site:
+                emit("no_website", f"{c.company}: website not found, skipped (add it by hand if needed)")
+                continue
+            with lock:
+                if F.domain_of(site) in domains:
+                    continue
+                if n["short"] >= want:
+                    back.append(c)
+                    return
+                domains.add(F.domain_of(site))
+                n["short"] += 1
+                cid = _shortlist(run_id, c.company, site, c)
+            if research_company(cid, home):
+                with lock:
+                    n["fits"] += 1
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
+        for f in [ex.submit(work) for _ in range(WORKERS)]:
+            f.result()
+    return n["short"], n["fits"], back + queue
 
 
 def _run(trigger: str, urls: list[str] | None) -> dict:
@@ -211,10 +232,11 @@ def _run(trigger: str, urls: list[str] | None) -> dict:
                     continue
                 home = F.fetch(u, respect_robots=False)
                 batch.append((_shortlist(run_id, website.name_from_page(u, home), u), home))
+            short, fits = len(batch), _research_batch(batch)
         else:
-            batch, leftover = _resolve_and_shortlist(run_id, _discover(), settings.shortlist_size)
-        stats["shortlisted"] += len(batch)
-        stats["fits"] += _research_batch(batch)
+            short, fits, leftover = _work_through(run_id, _discover(), settings.shortlist_size)
+        stats["shortlisted"] += short
+        stats["fits"] += fits
         stats["passes"] = 1
         # Demo Day rule 2: maintain the ICP threshold
         while stats["fits"] < settings.min_icp_fit and stats["passes"] <= settings.max_requal_passes:
@@ -222,10 +244,10 @@ def _run(trigger: str, urls: list[str] | None) -> dict:
                               f"{stats['passes'] + 1}")
             if not leftover:
                 leftover = _discover(lookback=settings.news_lookback_days * (stats["passes"] + 1))
-            batch, leftover = _resolve_and_shortlist(run_id, leftover, settings.shortlist_size)
+            short, fits, leftover = _work_through(run_id, leftover, settings.shortlist_size)
             stats["passes"] += 1
-            stats["shortlisted"] += len(batch)
-            stats["fits"] += _research_batch(batch)
+            stats["shortlisted"] += short
+            stats["fits"] += fits
         if stats["fits"] < settings.min_icp_fit:
             escalate("icp_threshold", f"Only {stats['fits']} ICP-fit companies after {stats['passes']} passes. Paste more "
                                       "websites to continue; non-fits are never added to make up the number.")

@@ -19,7 +19,7 @@ Skip headlines that are not about one specific company raising a round. Never gu
 
 {headlines}"""
 
-_VERBS = r"(?:raises?|raised|lands|secures?|bags|closes|nabs|snags|gets|announces|completes)"
+_VERBS = r"(?:has raised|raises?|raised|lands|secures?|bags|closes|nabs|snags|gets|announces|completes)"
 _DESCRIPTORS = re.compile(r"^(?:[A-Z][\w-]*\s)?(?:AI|SaaS|fintech|healthtech|insurtech|HR|B2B|cybersecurity|security|"
                           r"data|cloud|startup|platform|company|unicorn)[\w\s-]*?\s(?=[A-Z])", re.I)
 B2B_WORDS = re.compile(r"\b(saas|b2b|enterprise|platform|api|software|infrastructure|devops|security|compliance|"
@@ -47,6 +47,7 @@ def amount_from_text(text: str) -> str | None:
 
 
 def company_from_headline(title: str) -> str | None:
+    title = re.sub(r"[()]", " ", title.replace("\u2019", "'").replace("\u2018", "'"))
     t = re.sub(r"^(?:exclusive|breaking|scoop)\s*[:|-]\s*", "", title.strip(), flags=re.I)
     m = re.match(rf"(.+?)\s+{_VERBS}\b", t, re.I)
     if not m:
@@ -62,7 +63,10 @@ def company_from_headline(title: str) -> str | None:
         else:
             break
     name = " ".join(caps) or name
-    return name[:80] if 1 <= len(name) <= 80 else None
+    name = name.strip(" \"'()[]{}.:;,-")
+    if len(name) < 3 or name.lower() in ("the", "this", "startup", "company", "here", "how", "why") or re.search(r"\b(?:hits|says|valuation|after|with)\b", name):
+        return None
+    return name[:80]
 
 
 def norm_name(name: str) -> str:
