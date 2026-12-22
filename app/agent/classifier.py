@@ -121,6 +121,7 @@ Guidance:
 - Asking for a discount, or demanding one, is pricing.
 - A reply in another language or mixed Hindi-English is read for its meaning like any other.
 - "Convince me", "why should I care?" is question: they are inviting an answer.
+- "We already use X" with no question is has_tool, not comparing.
 - Sarcasm or irritation without a clear no is sceptical.
 - If two readings are equally likely, choose unclear and lower the confidence. Do not guess.
 

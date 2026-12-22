@@ -41,7 +41,7 @@ _pool = ThreadPoolExecutor(max_workers=12)
 _locks: dict[str, threading.Lock] = {}
 _ingest_lock = threading.Lock()
 LEASE = timedelta(seconds=150)
-NO_SLOTS_WITH = {"email_source", "no_budget", "wrong_person", "security_docs", "needs_internal_check", "low_content", "injection_only"}
+NO_SLOTS_WITH = {"has_tool", "email_source", "no_budget", "wrong_person", "security_docs", "needs_internal_check", "low_content", "injection_only"}
 OBJECTIONS = {"has_tool", "no_budget"}
 
 
