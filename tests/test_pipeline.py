@@ -123,3 +123,6 @@ def test_size_ranges_and_namesake_pages():
     assert i.own_linkedin("https://www.linkedin.com/company/crux") and i.own_linkedin("https://in.linkedin.com/company/crux-hq?trk=x")
     assert not i.own_linkedin("https://www.linkedin.com/company/cruxinformatics") and not i.own_linkedin("https://www.google.com/goto?url=x")
     assert _owns("NetBox Labs", "https://netboxlabs.com") and _owns("Acme", "https://getacme.co.uk") and not _owns("Metafin", "https://bfsi.eletsonline.com")
+    from app.research.investigate import same_name_only as same
+    assert same("Crux", "Security Engineer - Crux | LinkedIn") and same("Crux", "Crux is hiring a GRC Analyst") and same("NetBox Labs", "Security Architect at NetBox Labs")
+    assert not same("Crux", "Security Engineer at Crux Security") and not same("Crux", "Analyst, Crux Informatics")
