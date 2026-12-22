@@ -1,0 +1,15 @@
+# Terms (frameworks, numbers) that may appear in any message without per-company evidence.
+Sprinto
+SOC 2
+ISO 27001
+GDPR
+HIPAA
+PCI DSS
+200+
+300+
+80%
+4,000+
+30
+10:00
+18:00
+IST

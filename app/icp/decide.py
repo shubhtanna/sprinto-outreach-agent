@@ -1,0 +1,196 @@
+"""DP1 Shortlist-match: does this company match the ICP? Code decides; the evidence map supplies facts.
+
+ICP document -> conditions -> partitions (class slide):
+  Funding stage : Series A-C (pass) | outside A-C: Seed, D+, public (reject) | missing (keep, flag, lower rank)
+  Size          : within 50-200 (pass) | just outside, 35-49 / 201-300 (soft-accept, "near-band")
+                  | far outside (soft-reject) | missing (keep, flag)
+  B2B SaaS      : yes (pass) | no (reject) | missing/unclear (manual_review)
+  Certified     : yes (reject: already has what we sell) | no (pass) | missing/unclear (treat as not, flag)
+Also rejected: competitors and existing Sprinto customers.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from app.constants import (REASON_CERTIFIED, REASON_COMPETITOR, REASON_CUSTOMER, REASON_NOT_B2B, REASON_SIZE,
+                           REASON_STAGE, SIZE_BAND, SIZE_SOFT)
+
+STAGE_OK = ("Series A", "Series B", "Series C")
+STAGE_OUT = ("Seed", "Pre-seed", "Series D+", "Public", "Other")
+
+
+@dataclass
+class Facts:
+    stage: str | None = None            # Series A/B/C, Seed, Series D+, Public, None
+    employees: int | None = None
+    b2b: bool | None = None
+    certified: bool | None = None
+    competitor: bool = False
+    sprinto_customer: bool = False
+    stage_signal: bool = False          # 5+ open roles or an enterprise tier (answers "right stage?" without a round)
+
+
+@dataclass
+class Decision:
+    shortlisted: bool
+    status: str                          # qualified | dropped | manual_review
+    reason: str | None = None            # exact reason string on rejection
+    flags: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)   # human-readable reasoning, incl. "near-band"
+    rank_penalty: int = 0
+
+    @property
+    def reasoning(self) -> str:
+        return " ".join(self.notes)
+
+
+def size_partition(n: int | None) -> str:
+    if n is None:
+        return "missing"
+    lo, hi = SIZE_BAND
+    slo, shi = SIZE_SOFT
+    if lo <= n <= hi:
+        return "within"
+    if slo <= n < lo or hi < n <= shi:
+        return "near_band"
+    return "far_outside"
+
+
+def decide(f: Facts) -> Decision:
+    notes: list[str] = []
+    flags: list[str] = []
+    penalty = 0
+    # hard disqualifiers first (short-circuit order mirrors the Evidence Map)
+    if f.certified is True:
+        return Decision(False, "dropped", REASON_CERTIFIED,
+                        notes=["Already holds a certification, so it already has what Sprinto sells."])
+    if f.competitor:
+        return Decision(False, "dropped", REASON_COMPETITOR, notes=["Sells compliance automation itself."])
+    if f.sprinto_customer:
+        return Decision(False, "dropped", REASON_CUSTOMER, notes=["Trust centre is powered by Sprinto."])
+    if f.b2b is False:
+        return Decision(False, "dropped", REASON_NOT_B2B, notes=["The site sells to consumers, not businesses."])
+    if f.stage in STAGE_OUT:
+        return Decision(False, "dropped", REASON_STAGE, notes=[f"Funding stage is {f.stage}, outside Series A-C."])
+    part = size_partition(f.employees)
+    if part == "far_outside":
+        lo, hi = SIZE_BAND
+        side = "above" if (f.employees or 0) > hi else "below"
+        return Decision(False, "dropped", REASON_SIZE,
+                        notes=[f"{f.employees} employees is far {side} the {lo}-{hi} band; soft judgement still has "
+                               f"a limit, this is not close enough."])
+    # unclear B2B -> a human decides (never silently kept or dropped)
+    if f.b2b is None:
+        return Decision(False, "manual_review", None, flags=["b2b_unclear"],
+                        notes=["Could not tell from the site who buys the product; needs a human."])
+    # passes; record soft judgements and missing data
+    if f.stage in STAGE_OK:
+        notes.append(f"{f.stage}, inside Series A-C.")
+    elif f.stage_signal:
+        notes.append("No round named, but hiring/pricing signals show a growth-stage company.")
+    else:
+        flags.append("stage_unknown")
+        penalty += 10
+        notes.append("Funding stage not found; kept at a lower rank and flagged.")
+    if part == "within":
+        notes.append(f"{f.employees} employees, inside the {SIZE_BAND[0]}-{SIZE_BAND[1]} band.")
+    elif part == "near_band":
+        lo, hi = SIZE_BAND
+        notes.append(f"{f.employees} employees is near-band: just outside {lo}-{hi} but reasonably close, "
+                     f"so it is accepted on the soft boundary.")
+        flags.append("size_near_band")
+        penalty += 3
+    else:
+        flags.append("size_unknown")
+        penalty += 5
+        notes.append("Company size not found; not rejected for size, flagged.")
+    if f.certified is None:
+        flags.append("certification_unverified")
+        notes.append("No certification found on the pages read; treated as not certified and flagged.")
+    else:
+        notes.append("Not yet certified.")
+    return Decision(True, "qualified", None, flags, notes, penalty)
+
+
+def facts_from_evidence(ev: dict, stage_hint: str | None = None) -> Facts:
+    st = ev.get("stage", {})
+    stage = st.get("funding_stage") or stage_hint
+    return Facts(
+        stage=stage,
+        employees=ev.get("size", {}).get("value"),
+        b2b=ev.get("b2b", {}).get("value"),
+        certified=ev.get("certified", {}).get("value"),
+        competitor=bool(ev.get("competitor", {}).get("value")),
+        sprinto_customer=bool(ev.get("sprinto_customer", {}).get("value")),
+        stage_signal=(st.get("open_roles") or 0) >= 5 or bool(st.get("enterprise_tier")),
+    )
+
+
+# --------------------------------------------------------------------------- ranking ("why now")
+
+WEIGHTS = {
+    "compliance_hiring": (25, "Hiring for compliance/GRC"),
+    "certification_in_progress": (20, "Compliance work underway, not yet certified"),
+    "jd_compliance": (8, "Job posts mention SOC 2 / ISO / audits"),
+    "enterprise_focus": (15, "Sells to enterprises (enterprise plan, SSO, contact sales)"),
+    "enterprise_sales_hiring": (6, "Hiring enterprise sales"),
+    "security_hiring": (8, "Hiring security/IT"),
+    "regulated_data": (10, "Handles regulated data"),
+    "stage_known": (5, "Funding stage confirmed"),
+    "size_in_band": (3, "Size inside the 50-200 band"),
+}
+
+
+def score(ev: dict, decision: Decision) -> tuple[float, list[str]]:
+    pts, reasons = 0.0, []
+
+    def add(key, cond):
+        nonlocal pts
+        if cond:
+            p, label = WEIGHTS[key]
+            pts += p
+            reasons.append(label)
+
+    add("compliance_hiring", ev["compliance_hiring"]["value"] is True)
+    add("certification_in_progress", ev["certified"]["status"] == "in_progress")
+    add("jd_compliance", ev["jd_compliance"]["value"] is True)
+    add("enterprise_focus", ev["enterprise_focus"]["value"] is True)
+    add("enterprise_sales_hiring", ev["enterprise_sales_hiring"]["value"] is True)
+    add("security_hiring", ev["security_hiring"]["value"] is True)
+    add("regulated_data", ev["regulated_data"]["value"] is True)
+    add("stage_known", bool(ev["stage"].get("funding_stage")))
+    add("size_in_band", size_partition(ev["size"]["value"]) == "within")
+    return max(0.0, pts - decision.rank_penalty), reasons
+
+
+def why_fit(name: str, ev: dict, decision: Decision) -> tuple[str, list[dict]]:
+    """One line for the Live page + the source links behind it."""
+    parts, sources = [], []
+    st = ev["stage"].get("funding_stage")
+    if st:
+        parts.append(st)
+    if ev["one_liner"]:
+        parts.append(ev["one_liner"].rstrip("."))
+    if ev["size"]["value"]:
+        parts.append(f"{ev['size']['value']} staff")
+    if ev["compliance_hiring"]["value"] and ev["compliance_hiring"]["roles"]:
+        parts.append(f"hiring a {ev['compliance_hiring']['roles'][0]}")
+    if ev["certified"]["status"] == "in_progress":
+        parts.append(f"{', '.join(ev['certified']['frameworks']) or 'certification'} in progress")
+    elif ev["certified"]["value"] is not True:
+        parts.append("no SOC 2 yet")
+    if ev["enterprise_focus"]["value"]:
+        parts.append("selling to enterprises")
+    if ev["regulated_data"]["areas"]:
+        parts.append(ev["regulated_data"]["areas"][0].split(" (")[0].lower() + " data")
+    for dim in ("stage", "compliance_hiring", "certified", "enterprise_focus", "size", "b2b", "regulated_data"):
+        for e in ev[dim].get("evidence", [])[:1]:
+            if e.get("url") and e["url"].startswith("http") and not any(s["url"] == e["url"] for s in sources):
+                sources.append({"url": e["url"], "label": _label(dim)})
+    return ", ".join(parts)[:240] + ".", sources[:4]
+
+
+def _label(dim: str) -> str:
+    return {"stage": "funding news", "compliance_hiring": "job post", "certified": "trust page",
+            "enterprise_focus": "pricing page", "size": "company page", "b2b": "website",
+            "regulated_data": "website"}.get(dim, "source")

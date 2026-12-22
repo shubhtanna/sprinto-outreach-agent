@@ -1,0 +1,87 @@
+from sqlalchemy import select
+
+from app import pipeline
+from app.db import Company, Contact, Draft, Escalation, Event, ToolCall, session
+from app.research import fetch as F
+from app.research.investigate import investigate
+from evals import fakeweb as W
+
+HUNTER = {"emails": [{"first_name": "Priya", "last_name": "Nair", "position": "Head of Compliance", "value": "priya@x.example",
+                      "confidence": 90, "verification": {"status": "valid"}},
+                     {"first_name": "Sam", "last_name": "Lee", "position": "CEO", "value": "sam@x.example", "confidence": 99}]}
+
+
+def good(name, **kw):
+    return W.site(W.saas(name, **kw), security=W.SECURITY_PLAIN, careers=W.CAREERS_GRC, pricing=W.PRICING_ENT)
+
+
+def rows(m):
+    with session() as s:
+        return s.scalars(select(m)).all()
+
+
+def test_pasted_list_end_to_end():
+    sites = {"alphaflow.com": good("Alphaflow"), "betaledger.com": good("Betaledger"), "gammapay.com": good("Gammapay"),
+             "certo.com": W.site(W.saas("Certo", footer="Certo is SOC 2 Type II certified")),
+             "snacky.com": W.site(W.page("Snacky", "<p>Snack boxes for you and your family. Add to cart. Shop now. Free shipping on every order, order now.</p>" * 3))}
+    with W.FakeWeb(sites, hunter={"alphaflow.com": HUNTER}):
+        r = pipeline.run_sync("manual_list", ["alphaflow.com", "https://www.alphaflow.com/", "betaledger.com", "gammapay.com",
+                                              "certo.com", "snacky.com", "not a url", "gone.example"])
+    by = {c.name: c for c in rows(Company)}
+    assert r["fits"] == 3, {n: (c.status, c.reason, c.reasoning) for n, c in by.items()}
+    assert by["Certo"].reason == "already certified"
+    assert by["Snacky"].reason == "not B2B SaaS"
+    assert by["Gone"].status == "error"
+    assert "GRC Analyst" in by["Alphaflow"].why_fit
+    assert [c for c in rows(Contact) if c.name == "Priya Nair"][0].title == "Head of Compliance"
+    ds = rows(Draft)
+    assert len(ds) == 3
+    for d in ds:
+        assert d.status == "draft", d.problems
+    kinds = [e.kind for e in rows(Event)]
+    assert kinds.count("shortlisted") == 6 and kinds.count("icp_fit") == 3 and "input_skipped" in kinds
+
+
+def test_discovery_and_automatic_second_pass():
+    titles = [f"{n} raises $20M Series A for SaaS platform" for n in ("Zeta", "Orbita", "Kestrel", "Lumenis", "Northwind")]
+    titles += ["Tinyco raises $2M seed for SaaS", "Bigco raises $300M Series D for its platform", "Vanta raises $100M Series C for its platform"]
+    sites = {f"{n}.com": good(n.title()) for n in ("orbita", "kestrel", "lumenis", "northwind")}
+    sites["zeta.com"] = W.site(W.saas("Zeta", employees=600))
+    from app.config import settings
+    old = settings.shortlist_size
+    settings.shortlist_size = 2
+    try:
+        with W.FakeWeb(sites, feeds={"techcrunch.com": W.rss(*titles), "news.google.com": W.rss()}):
+            r = pipeline.run_sync("manual_button")
+    finally:
+        settings.shortlist_size = old
+    assert r["passes"] == 2 and r["fits"] == 3
+    assert "requalify" in [e.kind for e in rows(Event)]
+    names = {c.name for c in rows(Company)}
+    assert not names & {"Tinyco", "Bigco", "Vanta"}
+
+
+def test_too_few_fits_escalates_and_never_pads():
+    with W.FakeWeb({"zeta.com": W.site(W.saas("Zeta", employees=600))}, feeds={"techcrunch.com": W.rss(), "news.google.com": W.rss()}):
+        r = pipeline.run_sync("manual_list", ["zeta.com"])
+    assert r["fits"] == 0
+    assert [e.kind for e in rows(Escalation)] == ["icp_threshold"]
+
+
+def test_hunter_stops_after_429():
+    sites = {f"co{i}.com": good(f"Co{i}") for i in range(3)}
+    with W.FakeWeb(sites, hunter={f"co{i}.com": 429 for i in range(3)}) as w:
+        pipeline.WORKERS = 1
+        pipeline.run_sync("manual_list", list(sites))
+        pipeline.WORKERS = 4
+        n = sum("hunter" in u for u in w.requests)
+    assert n == 1, "no Hunter call after a 429"
+
+
+def test_page_limit_and_quotes():
+    with W.FakeWeb({"acme.com": good("Acme")}):
+        inv = investigate("Acme", "https://acme.com")
+    assert len([p for p in inv.pages if p["kind"] != "home"]) <= 4
+    text = F.html_to_text(W.CAREERS_GRC)[1]
+    for r in inv.ev["compliance_hiring"]["roles"]:
+        assert r in text

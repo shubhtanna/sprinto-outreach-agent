@@ -1,0 +1,27 @@
+# A message containing any of these (case-insensitive) is blocked. Lines starting with re: are regexes.
+guarantee
+guaranteed
+100%
+you will pass
+you'll pass
+risk-free
+risk free
+act now
+urgent
+limited time
+last chance
+discount
+free trial
+best-in-class
+world-class
+revolutionary
+game-changer
+game changer
+i hope this email finds you well
+i hope this finds you well
+just checking in
+just bumping
+circling back
+touching base
+re:!!
+re:[\U0001F300-\U0001FAFF]

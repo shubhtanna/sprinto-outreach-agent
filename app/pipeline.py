@@ -1,0 +1,262 @@
+"""Steps 1-5 as one run: discover -> shortlist -> research -> ICP decision -> contact -> draft.
+
+Started by the "Start process" button, a pasted website list, or the 8 AM weekday cron. One run at a time.
+Every step writes an event, so the counters on the Live page move while the run is going.
+If fewer than MIN_ICP_FIT companies fit, another qualification pass starts by itself.
+
+Two words that are easy to mix up:
+  Company.shortlisted = picked for research (the "Shortlisted" counter)
+  Company.icp_fit     = passed the ICP decision (what the class evals call `shortlisted == true`)
+"""
+from __future__ import annotations
+
+import threading
+import traceback
+from concurrent.futures import ThreadPoolExecutor
+
+from sqlalchemy import select
+
+from app import llm
+from app.config import settings
+from app.contacts import finder
+from app.db import Company, Run, session
+from app.discovery import sources, stage1, website
+from app.drafting import drafter
+from app.events import emit, escalate
+from app.icp import decide as icp
+from app.research import fetch as F
+from app.research import investigate as R
+from app.timeutil import utcnow
+
+_run_lock = threading.Lock()
+WORKERS = 4
+
+
+def is_running() -> bool:
+    return _run_lock.locked()
+
+
+def start_async(trigger: str, urls: list[str] | None = None) -> bool:
+    """False if a run is already going."""
+    if not _run_lock.acquire(blocking=False):
+        return False
+    threading.Thread(target=_locked_run, args=(trigger, urls), daemon=True).start()
+    return True
+
+
+def run_sync(trigger: str, urls: list[str] | None = None) -> dict | None:
+    if not _run_lock.acquire(blocking=False):
+        return None
+    return _locked_run(trigger, urls)
+
+
+def _locked_run(trigger: str, urls: list[str] | None) -> dict:
+    try:
+        return _run(trigger, urls)
+    finally:
+        _run_lock.release()
+
+
+# --------------------------------------------------------------------------- input
+
+def clean_urls(raw: list[str]) -> tuple[list[str], list[dict]]:
+    """Normalise a pasted list. Returns (unique urls, rejected [{input, reason}])."""
+    ok, bad, seen = [], [], set()
+    for line in raw:
+        line = (line or "").strip()
+        if not line:
+            continue
+        u = F.normalize_url(line)
+        if not u:
+            bad.append({"input": line[:100], "reason": "invalid URL"})
+            continue
+        d = F.domain_of(u)
+        if d in seen:
+            bad.append({"input": line[:100], "reason": "duplicate"})
+            continue
+        seen.add(d)
+        ok.append(f"https://{d}")
+    return ok, bad
+
+
+def _seen() -> tuple[set[str], set[str]]:
+    with session() as s:
+        rows = s.execute(select(Company.norm_name, Company.domain)).all()
+    return {n for n, _ in rows if n}, {d for _, d in rows if d}
+
+
+# --------------------------------------------------------------------------- one company
+
+def _shortlist(run_id: int, name: str, site: str, cand: stage1.Candidate | None = None) -> int:
+    with session() as s:
+        c = Company(run_id=run_id, name=name, norm_name=stage1.norm_name(name), domain=F.domain_of(site), website=site,
+                    status="researching", shortlisted=True)
+        if cand:
+            c.stage, c.amount, c.one_liner = cand.stage, cand.amount, cand.one_liner
+            c.headline, c.source, c.source_url = cand.item.title, cand.item.source, cand.item.url
+        s.add(c)
+        s.flush()
+        cid = c.id
+    emit("shortlisted", f"Shortlisted {name}", company_id=cid)
+    return cid
+
+
+def research_company(company_id: int, home: F.Page | None = None) -> bool:
+    """Research + decide + contact + draft. Returns True if it is an ICP fit. Never raises."""
+    try:
+        with session() as s:
+            c = s.get(Company, company_id)
+        inv = R.investigate(c.name, c.website, stage=c.stage, headline=c.headline, source_url=c.source_url, home=home)
+        ev = inv.ev
+        if inv.status == "error":
+            _save(company_id, status="error", reason=inv.note, evidence=ev, pages=inv.pages, flags=["needs_human"])
+            emit("research_failed", f"{c.name}: {inv.note}; flagged for a human", company_id=company_id)
+            return False
+        d = icp.decide(icp.facts_from_evidence(ev, c.stage))
+        pts, reasons = icp.score(ev, d)
+        why, srcs = icp.why_fit(c.name, ev, d)
+        ev["sources"], ev["score_reasons"] = srcs, reasons
+        _save(company_id, status=d.status, icp_fit=d.shortlisted, reason=d.reason, reasoning=d.reasoning, flags=d.flags,
+              score=pts, employees=ev["size"]["value"], evidence=ev, pages=inv.pages, why_fit=why,
+              one_liner=c.one_liner or ev["one_liner"], stage=ev["stage"]["funding_stage"] or c.stage)
+        if d.status == "manual_review":
+            emit("manual_review", f"{c.name}: {d.reasoning}", company_id=company_id)
+            return False
+        if not d.shortlisted:
+            emit("dropped", f"Dropped {c.name}: {d.reason}", company_id=company_id, reason=d.reason)
+            return False
+        emit("icp_fit", f"{c.name} fits the ICP: {why}", company_id=company_id, score=pts)
+        contact = finder.find_contact(company_id, c.name, c.domain, ev)
+        if contact:
+            emit("contact_found", f"{c.name}: {contact['name'] or contact['title']}, {contact['title']}", company_id=company_id)
+        else:
+            emit("contact_missing", f"{c.name}: no named contact found", company_id=company_id)
+        drafter.draft_for(company_id)
+        return True
+    except Exception as e:  # one bad company must never stop the run
+        emit("research_failed", f"Company {company_id}: {type(e).__name__}: {str(e)[:160]}", company_id=company_id,
+             trace=traceback.format_exc()[-1500:])
+        _save(company_id, status="error", reason=f"{type(e).__name__}: {str(e)[:200]}")
+        return False
+
+
+def _save(company_id: int, **kw) -> None:
+    with session() as s:
+        c = s.get(Company, company_id)
+        for k, v in kw.items():
+            setattr(c, k, v)
+
+
+def _research_batch(ids: list[tuple[int, F.Page | None]]) -> int:
+    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
+        return sum(1 for ok in ex.map(lambda t: research_company(*t), ids) if ok)
+
+
+# --------------------------------------------------------------------------- the run
+
+def _discover(lookback: int | None = None) -> list[stage1.Candidate]:
+    old = settings.news_lookback_days
+    try:
+        if lookback:
+            settings.news_lookback_days = lookback
+        items = sources.collect(lambda m: emit("source", m))
+    finally:
+        settings.news_lookback_days = old
+    seen_names, _ = _seen()
+    passed, rejected = stage1.stage1_filter(stage1.extract(items), seen_names)
+    emit("discovered", f"Read {len(items)} funding headlines: {len(passed)} candidates kept, {len(rejected)} filtered out",
+         items=len(items), kept=len(passed), rejected=[{"company": r.company, "reason": r.skip_reason} for r in rejected[:60]])
+    return passed
+
+
+def _resolve_and_shortlist(run_id: int, cands: list[stage1.Candidate], want: int) -> tuple[list, list]:
+    """Take candidates in order until `want` have a working website. Returns (picked ids, leftover candidates)."""
+    picked, i = [], 0
+    _, domains = _seen()
+    while i < len(cands) and len(picked) < want:
+        c = cands[i]
+        i += 1
+        site, home, _how = website.resolve(c.company, hint=c.website, context=f"{c.one_liner or ''} {c.item.title}")
+        if not site:
+            emit("no_website", f"{c.company}: website not found, skipped (add it by hand if needed)")
+            continue
+        if F.domain_of(site) in domains:
+            continue
+        domains.add(F.domain_of(site))
+        picked.append((_shortlist(run_id, c.company, site, c), home))
+    return picked, cands[i:]
+
+
+def _run(trigger: str, urls: list[str] | None) -> dict:
+    finder.reset_hunter()
+    before = dict(llm.STATS)
+    with session() as s:
+        r = Run(trigger=trigger)
+        s.add(r)
+        s.flush()
+        run_id = r.id
+    emit("run_started", f"Run started ({trigger.replace('_', ' ')})", run_id=run_id)
+    stats: dict = {"fits": 0, "shortlisted": 0, "passes": 0}
+    try:
+        leftover: list[stage1.Candidate] = []
+        if urls is not None:
+            good, bad = clean_urls(urls)
+            for b in bad:
+                emit("input_skipped", f"Skipped '{b['input']}': {b['reason']}", **b)
+            _, domains = _seen()
+            batch = []
+            for u in good:
+                if F.domain_of(u) in domains:
+                    emit("input_skipped", f"Skipped {F.domain_of(u)}: already researched")
+                    continue
+                home = F.fetch(u, respect_robots=False)
+                batch.append((_shortlist(run_id, website.name_from_page(u, home), u), home))
+        else:
+            batch, leftover = _resolve_and_shortlist(run_id, _discover(), settings.shortlist_size)
+        stats["shortlisted"] += len(batch)
+        stats["fits"] += _research_batch(batch)
+        stats["passes"] = 1
+        # Demo Day rule 2: maintain the ICP threshold
+        while stats["fits"] < settings.min_icp_fit and stats["passes"] <= settings.max_requal_passes:
+            emit("requalify", f"Only {stats['fits']} ICP fit(s), need {settings.min_icp_fit}: starting qualification pass "
+                              f"{stats['passes'] + 1}")
+            if not leftover:
+                leftover = _discover(lookback=settings.news_lookback_days * (stats["passes"] + 1))
+            batch, leftover = _resolve_and_shortlist(run_id, leftover, settings.shortlist_size)
+            stats["passes"] += 1
+            stats["shortlisted"] += len(batch)
+            stats["fits"] += _research_batch(batch)
+        if stats["fits"] < settings.min_icp_fit:
+            escalate("icp_threshold", f"Only {stats['fits']} ICP-fit companies after {stats['passes']} passes. Paste more "
+                                      "websites to continue; non-fits are never added to make up the number.")
+        _rank()
+        stats["llm_calls"] = llm.STATS["calls"] - before["calls"]
+        stats["cost_inr"] = llm.cost_inr(before)
+        _finish(run_id, "done", stats)
+        emit("run_done", f"Run finished: {stats['shortlisted']} shortlisted, {stats['fits']} ICP fit", **stats)
+    except Exception as e:  # noqa: BLE001
+        _finish(run_id, "failed", stats, f"{type(e).__name__}: {e}")
+        emit("run_failed", f"Run failed: {type(e).__name__}: {str(e)[:200]}", trace=traceback.format_exc()[-1500:])
+    return {"run_id": run_id, **stats}
+
+
+def _rank() -> None:
+    with session() as s:
+        fits = s.scalars(select(Company).where(Company.icp_fit.is_(True)).order_by(Company.score.desc(), Company.id)).all()
+        for i, c in enumerate(fits, 1):
+            c.rank = i
+
+
+def _finish(run_id: int, status: str, stats: dict, error: str | None = None) -> None:
+    with session() as s:
+        r = s.get(Run, run_id)
+        r.status, r.stats, r.error, r.finished_at = status, dict(stats), error, utcnow()
+
+
+def recover_stuck_runs() -> None:
+    """After a restart, runs left 'running' belong to a dead process."""
+    with session() as s:
+        for r in s.scalars(select(Run).where(Run.status == "running")).all():
+            r.status, r.error, r.finished_at = "failed", "server restarted during the run", utcnow()
+        for c in s.scalars(select(Company).where(Company.status == "researching")).all():
+            c.status, c.reason = "error", "server restarted during research"
