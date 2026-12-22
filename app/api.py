@@ -19,7 +19,7 @@ from app.agent import engine
 from app.config import ROOT, settings
 from app.constants import RECIPIENT
 from app.db import (Company, Contact, CrmRecord, Draft, Escalation, Event, LearningPair, Meeting, Message, Run, StyleRule, Thread, ToolCall,
-                    get_setting, init_db, session, set_setting)
+                    get_setting, init_db, reset_if_asked, session, set_setting)
 from app.drafting import drafter
 from app.events import emit
 from app.learning import memory
@@ -33,6 +33,7 @@ STATIC = Path(__file__).parent / "static"
 @asynccontextmanager
 async def lifespan(_app):
     init_db()
+    reset_if_asked()
     worker.start()
     yield
     worker.stop()

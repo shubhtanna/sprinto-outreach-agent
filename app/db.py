@@ -340,6 +340,19 @@ def reset_db(url: str = "sqlite://") -> None:
         Base.metadata.create_all(_engine)
 
 
+def reset_if_asked() -> bool:
+    """Wipe everything once each time RESET_ID changes. It is an environment variable so that only the owner of the
+    hosting account can do it; the public page has no reset button."""
+    import os
+    rid = os.environ.get("RESET_ID", "").strip()
+    if not rid or get_setting("reset_id") == rid:
+        return False
+    Base.metadata.drop_all(engine())
+    Base.metadata.create_all(engine())
+    set_setting("reset_id", rid)
+    return True
+
+
 def get_setting(key: str, default: Any = None) -> Any:
     with session() as s:
         row = s.get(Setting, key)

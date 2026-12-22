@@ -23,7 +23,8 @@ This is the real app with a simulated web, mailbox and prospects. The page says 
 4. **Hunter:** set `HUNTER_API_KEY`.
 5. **Deploy:** on Railway, *New Project > Deploy from GitHub repo*, add a PostgreSQL database, set `DATABASE_URL` to
    `${{Postgres.DATABASE_URL}}` and add the other values under *Variables*. Render works too (*New > Blueprint*); use a plan that doesn't sleep.
-6. Open `/healthz`: it should say mail `ready` and llm `ready`.
+6. **Start clean:** set `RESET_ID` to any new word to wipe all data once (counters back to 0). Restarts with the same word change nothing.
+7. Open `/healthz`: it should say mail `ready` and llm `ready`.
 
 ## How it works
 
