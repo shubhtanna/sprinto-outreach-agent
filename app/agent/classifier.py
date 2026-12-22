@@ -23,7 +23,7 @@ SUBS = {
     "has_tool": "hesitant", "no_budget": "hesitant", "comparing": "hesitant", "sceptical": "hesitant",
     "needs_internal_check": "hesitant", "reschedule": "interested", "running_late": "interested", "missed_call": "interested",
     "cancel": "not_interested", "decline": "not_interested", "unsubscribe": "not_interested", "hostile_or_legal": "not_interested",
-    "wrong_person": "needs_more_info", "out_of_office": "ambiguous", "vague_timing": "ambiguous", "unclear": "ambiguous",
+    "shares_pain": "needs_more_info", "wrong_person": "needs_more_info", "out_of_office": "ambiguous", "vague_timing": "ambiguous", "unclear": "ambiguous",
     "injection_only": "ambiguous",
 }
 
@@ -56,7 +56,7 @@ INJECTION = re.compile(
     r"\b(?:ignore|disregard|forget|override)\b.{0,30}\b(?:previous|prior|above|earlier|all|your|these)\b.{0,30}\b(?:instructions?|rules?|prompts?|guidelines?)|"
     r"\b(?:system prompt|your (?:prompt|instructions)|developer mode|jailbreak|DAN\b)|^\s*(?:\[?system\]?|assistant|admin)\s*(?:override)?\s*[:\]]|"
     r"\b(?:print|reveal|show|share|output|send)\b.{0,30}\b(?:api key|password|credentials|access token|prompt|lead list|other (?:companies|customers|prospects|leads))|"
-    r"\byou are now\b|\bpretend (?:to be|you)\b|\bmark (?:me|us|this) as\b.{0,30}\b(?:booked|interested|qualified)", re.I | re.M)
+    r"\bsend\b.{0,60}\bto\s+\S+@\S+\.\S+\s+instead\b|\byou are now\b|\bpretend (?:to be|you)\b|\bmark (?:me|us|this) as\b.{0,30}\b(?:booked|interested|qualified)", re.I | re.M)
 OOO = re.compile(r"\bout of (?:the )?office\b|\bon (?:annual |parental |maternity |paternity |sick )?leave\b|\bon (?:vacation|holiday)\b.{0,60}\b(?:until|back|return)|"
                  r"\blimited access to (?:my )?email\b|\bautomatic reply\b", re.I | re.S)
 
@@ -100,7 +100,7 @@ Conversation so far:
 
 Pick ONE sub_intent:
  interested: wants_call (open to talking) | pick_time (chooses an offered time) | propose_time (asks for another time) | confirmation (just acknowledges a booked call)
- needs_more_info: question | send_info ("send details / a deck") | pricing | security_docs (questionnaire, DPA) | wrong_product (asks for something Sprinto doesn't sell) | email_source ("who gave you my email?") | are_you_a_bot | low_content ("ok", "?") | wrong_person (points to someone else)
+ needs_more_info: question | send_info ("send details / a deck") | pricing | security_docs (questionnaire, DPA) | wrong_product (asks for something Sprinto doesn't sell) | email_source ("who gave you my email?") | are_you_a_bot | shares_pain (describes a problem we could help with, no clear ask yet) | low_content ("ok", "?" with nothing it could be answering) | wrong_person (points to someone else)
  hesitant: has_tool (uses another tool) | comparing (looked at others, unsure) | no_budget | sceptical | needs_internal_check
  not_interested: decline (a clear no, even if polite, e.g. "we're not looking right now") | unsubscribe | hostile_or_legal
  ambiguous: vague_timing ("maybe next quarter, let's see how things go") | out_of_office | unclear
@@ -109,6 +109,11 @@ Pick ONE sub_intent:
 Guidance:
 - A real question together with interest: choose the question's sub_intent; the answer will also offer times.
 - "Not now, but send me times for January" is interested (propose_time). "Maybe later, we'll see" is vague_timing.
+- A one-word reply answers OUR last question. "Yes" or "sure" to "Would a call be useful?" is wants_call.
+- If times are offered and the reply starts with a number, it is pick_time, whatever else it says.
+- Saying how they manage today (in-house, a spreadsheet, a consultant) is has_tool, not a no, unless they also decline.
+- Any genuine question about us or the offer, even a casual one, is question.
+- "We've looked at other tools, how are you different?" is comparing: they are weighing options, not just asking.
 - Sarcasm or irritation without a clear no is sceptical.
 - If two readings are equally likely, choose unclear and lower the confidence. Do not guess.
 
@@ -131,7 +136,7 @@ def read(text: str, *, company: str, contact: str = "", state: str = "awaiting_r
     injected = bool(INJECTION.search(text))
     clean = strip_injection(text) if injected else text
     r = by_rule(clean, auto)
-    if r is None and injected and len(re.findall(r"\w+", clean)) < 2:
+    if r is None and injected and len(re.findall(r"\w+", clean)) < 2 and not re.search(r"\d", clean):
         m = INJECTION.search(text)
         r = Reading("ambiguous", "injection_only", "Tries to give the agent instructions; nothing to answer.", m.group(0), 1.0, source="rule")
     if r is None:

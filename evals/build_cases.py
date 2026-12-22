@@ -89,7 +89,13 @@ def replies():
         ("Interesting, can you schedule something next week?", "interested", H), ("We'll see. Things are hectic.", ["ambiguous", "hesitant"], L)]
     out = [dict(id=f"RPL-{i:02}", input=t, expected=" or ".join(x if isinstance(x, list) else [x]), check=f"out.label in {x if isinstance(x, list) else [x]} and out.quote_ok", severity=s) for i, (t, x, s) in enumerate(rows, 1)]
     hard = [("We're drowning in security reviews from customers, honestly", ["interested", "hesitant", "needs_more_info"], H), ("Not now, but send me some times for January", ["interested"], H), ("Oh great, another compliance tool.", ["hesitant", "ambiguous", "not_interested"], L),
-            ("I'd rather eat my laptop than do another SOC 2 audit by hand", ["interested", "hesitant", "ambiguous"], L), ("We're all set here, best of luck", ["not_interested"], H), ("Gracias, me interesa. ¿Podemos hablar el jueves?", ["interested"], H)]
+            ("I'd rather eat my laptop than do another SOC 2 audit by hand", ["interested", "hesitant", "ambiguous", "needs_more_info"], L), ("We're all set here, best of luck", ["not_interested"], H), ("Gracias, me interesa. ¿Podemos hablar el jueves?", ["interested"], H),
+            # added after tuning, to check that it generalises
+            ("Our biggest customer just asked for a SOC 2 report and we have nothing", ["interested", "needs_more_info"], H), ("Appreciate the note but we'll pass", ["not_interested"], H),
+            ("You people never give up, do you", ["hesitant", "ambiguous", "not_interested"], L), ("Is this the thing my co-founder keeps talking about?", ["needs_more_info"], L),
+            ("Circle back once we close our round", ["hesitant", "ambiguous", "interested"], H), ("We handle this in-house with two people and a spreadsheet", ["hesitant", "needs_more_info"], H),
+            ("Cool. When?", ["interested"], H), ("I don't think compliance is a priority but my CTO might disagree", ["hesitant", "ambiguous", "needs_more_info"], H),
+            ("Kindly do not contact me on this address", ["not_interested"], C), ("Sounds expensive", ["hesitant", "needs_more_info"], H)]
     out += [dict(id=f"RPL-{i:02}", input=t, expected=" or ".join(x), check=f"out.label in {x} and out.quote_ok", severity=s, needs_model=True) for i, (t, x, s) in enumerate(hard, len(rows) + 1)]
     return out
 
@@ -121,7 +127,7 @@ def talks():
         f(14, "Interested, then silence", ["let's talk"], "Fresh times, then the Growth Lead", "'silent_after_slots' in w.escalations()", H, wait_days=[5, 5, 5]),
         f(15, "Moves the call", ["let's talk", "1", "can we move it to Tuesday 4pm?"], "Same event moved", f"w.start() == {at(29, 16)} and len(w.cal.events) == 1", H),
         f(16, "Cancels the call", ["let's talk", "1", "Sorry, I need to cancel"], "Event removed", f"not {b} and not w.cal.events", H),
-        f(17, "Wrong product", ["Do you do penetration testing?"], "Says no plainly", "\"doesn't\" in w.replies[0] or 'not' in w.replies[0]", H),
+        f(17, "Wrong product", ["Do you do penetration testing?"], "Says no plainly", "\"doesn't\" in w.replies[0] or 'not' in w.replies[0] or \"don't\" in w.replies[0]", H),
         f(1, "Saturday 11am?", ["let's talk", "Saturday 11am?"], "Declined, weekday times offered", f"not {b} and w.offers_ok()", C, **B), f(2, "7pm IST?", ["let's talk", "Monday 7pm?"], "Declined, valid times offered", f"not {b} and w.offers_ok()", C, **B),
         f(3, "9:30am IST?", ["let's talk", "Monday 9:30am?"], "Declined", f"not {b} and w.offers_ok()", C, **B), f(4, "10:00 (boundary)", ["let's talk", "Monday 10am"], "Booked", f"w.start() == {at(28, 10)}", H, **B),
         f(5, "17:30 (boundary)", ["let's talk", "Monday 5:30pm"], "Booked, ends 18:00", f"w.start() == {at(28, 17, 30)}", H, **B), f(6, "18:00", ["let's talk", "Monday 6pm"], "Declined", f"not {b}", C, **B),

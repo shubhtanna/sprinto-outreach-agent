@@ -1,6 +1,6 @@
 import os
 
-os.environ.update({"LLM_PROVIDER": "none", "GEMINI_API_KEY": "", "EMAIL_PROVIDER": "fake", "CALENDAR_PROVIDER": "fake",
+os.environ.update({"LLM_PROVIDER": "none", "GEMINI_API_KEY": "", "OPENAI_API_KEY": "", "EMAIL_PROVIDER": "fake", "CALENDAR_PROVIDER": "fake",
                    "WORKER_ENABLED": "false", "SCHEDULE_ENABLED": "false", "HUNTER_API_KEY": "test-hunter",
                    "SERPER_API_KEY": "", "SENDER_NAME": "Test Sender", "DATABASE_URL": "sqlite://"})
 

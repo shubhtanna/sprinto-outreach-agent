@@ -174,7 +174,18 @@ def propose_rules() -> None:
     """A reason seen in >=2 edits becomes a proposed style rule; it is used only after a human approves it."""
     with session() as s:
         rows = s.scalars(select(LearningPair).order_by(LearningPair.id.desc()).limit(30)).all()
-        counts = Counter(x for r in rows for x in (r.reasons or []))
+        notes = [x for r in rows for x in (r.reasons or [])]
+        have = [r.text for r in s.scalars(select(StyleRule)).all()]
+        counts = Counter(notes)
+        if len(rows) >= 2 and len(notes) >= 2 and llm.enabled():
+            # the model words the same lesson differently each time, so exact matching would never see a repeat
+            o = llm.ask_json("rules", "You turn notes about edits to sales emails into general style rules. Return JSON only.",
+                             "NOTES (one line per edit):\n" + "\n".join(f"{i}. {'; '.join(r.reasons or [])}" for i, r in enumerate(rows) if r.reasons) +
+                             "\n\nEXISTING RULES:\n" + "\n".join(have) + "\n\nReturn {\"rules\": [{\"text\": \"<max 14 words>\", \"edits\": [<numbers of the "
+                             "notes that support it>]}]}. Only rules supported by at least 2 different edits, not already covered. At most 3.", temperature=0,
+                             validate=lambda x: None if isinstance(x, dict) and isinstance(x.get("rules"), list) else "need rules")
+            if o:
+                counts = Counter({str(x["text"])[:140]: len(set(x.get("edits") or [])) for x in o["rules"] if isinstance(x, dict) and x.get("text")})
         for text, n in counts.items():
             if n >= 2:
                 ex = s.scalar(select(StyleRule).where(StyleRule.text == text))

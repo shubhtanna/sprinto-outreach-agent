@@ -89,14 +89,22 @@ def _gemini(model: str, system: str, prompt: str, temperature: float) -> tuple[s
     return text, {"in": usage.get("promptTokenCount", 0), "out": usage.get("candidatesTokenCount", 0)}
 
 
+_no_temperature: set[str] = set()                 # models that only accept their default temperature
+
+
 def _openai(model: str, system: str, prompt: str, temperature: float) -> tuple[str, dict]:
-    r = httpx.post(f"{settings.openai_base_url.rstrip('/')}/chat/completions",
-                   headers={"Authorization": f"Bearer {settings.openai_api_key}"},
-                   json={"model": model, "temperature": temperature,
-                         "response_format": {"type": "json_object"},
-                         "messages": [{"role": "system", "content": system},
-                                      {"role": "user", "content": prompt}]},
-                   timeout=settings.llm_timeout)
+    body = {"model": model, "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]}
+    for _ in range(2):
+        if model not in _no_temperature:
+            body["temperature"] = temperature
+        r = httpx.post(f"{settings.openai_base_url.rstrip('/')}/chat/completions",
+                       headers={"Authorization": f"Bearer {settings.openai_api_key}"}, json=body, timeout=settings.llm_timeout)
+        if r.status_code == 400 and "temperature" in r.text and model not in _no_temperature:
+            _no_temperature.add(model)
+            body.pop("temperature", None)
+            continue
+        break
     raise_for(r)
     d = r.json()
     u = d.get("usage", {})

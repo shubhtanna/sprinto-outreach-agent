@@ -149,7 +149,7 @@ cases:
   says:
   - Do you do penetration testing?
   expected: Says no plainly
-  check: '"doesn''t" in w.replies[0] or ''not'' in w.replies[0]'
+  check: '"doesn''t" in w.replies[0] or ''not'' in w.replies[0] or "don''t" in w.replies[0]'
   severity: High
 - id: BKG-01
   input: Saturday 11am?

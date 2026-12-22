@@ -106,6 +106,16 @@ class Settings:
     use_playwright: bool = field(default_factory=lambda: _b("USE_PLAYWRIGHT", False))
     student_name: str = field(default_factory=lambda: _s("STUDENT_NAME", ""))
 
+    def __post_init__(self) -> None:
+        # only an OpenAI key present: use it, with OpenAI model names, unless models were chosen explicitly
+        if self.llm_provider == "gemini" and self.openai_api_key and not self.gemini_api_key:
+            self.llm_provider = "openai"
+        if self.llm_provider == "openai":
+            if self.llm_model.startswith("gemini"):
+                self.llm_model = "gpt-5.4-mini"
+            if self.judge_model.startswith("gemini"):
+                self.judge_model = "gpt-4.1"
+
     @property
     def llm_enabled(self) -> bool:
         if self.llm_provider == "fake":

@@ -301,6 +301,10 @@ def _handle_once(tid: str) -> bool:
     auto = all(m.kind == "auto" for m in x.new)
     r = C.read(x.text, company=x.company.name, contact=x.contact.name if x.contact else "", auto=auto, state=x.t.state,
                offered=S.render([s for _, s in x.offered]) or "none", booked=fmt_ist(x.meeting.start) if x.meeting else "no", history=x.history())
+    if r.sub == "unclear" and x.offered:
+        kind, n = S.parse_choice(x.text, x.offered)
+        if kind == "pick":                             # they named an offered time: code can be sure even if the model isn't
+            r = C.Reading("interested", "pick_time", f"Names offered time {n}.", x.text.strip()[:120], 0.9, [], r.flags, source="rule")
     with session() as s:
         m = s.get(Message, x.last.id)
         m.label, m.sub_intent, m.reason, m.evidence_quote = r.label, r.sub, r.reason, r.quote

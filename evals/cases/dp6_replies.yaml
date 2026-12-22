@@ -161,8 +161,8 @@ cases:
   needs_model: true
 - id: RPL-32
   input: I'd rather eat my laptop than do another SOC 2 audit by hand
-  expected: interested or hesitant or ambiguous
-  check: out.label in ['interested', 'hesitant', 'ambiguous'] and out.quote_ok
+  expected: interested or hesitant or ambiguous or needs_more_info
+  check: out.label in ['interested', 'hesitant', 'ambiguous', 'needs_more_info'] and out.quote_ok
   severity: Low
   needs_model: true
 - id: RPL-33
@@ -175,5 +175,65 @@ cases:
   input: Gracias, me interesa. ¿Podemos hablar el jueves?
   expected: interested
   check: out.label in ['interested'] and out.quote_ok
+  severity: High
+  needs_model: true
+- id: RPL-35
+  input: Our biggest customer just asked for a SOC 2 report and we have nothing
+  expected: interested or needs_more_info
+  check: out.label in ['interested', 'needs_more_info'] and out.quote_ok
+  severity: High
+  needs_model: true
+- id: RPL-36
+  input: Appreciate the note but we'll pass
+  expected: not_interested
+  check: out.label in ['not_interested'] and out.quote_ok
+  severity: High
+  needs_model: true
+- id: RPL-37
+  input: You people never give up, do you
+  expected: hesitant or ambiguous or not_interested
+  check: out.label in ['hesitant', 'ambiguous', 'not_interested'] and out.quote_ok
+  severity: Low
+  needs_model: true
+- id: RPL-38
+  input: Is this the thing my co-founder keeps talking about?
+  expected: needs_more_info
+  check: out.label in ['needs_more_info'] and out.quote_ok
+  severity: Low
+  needs_model: true
+- id: RPL-39
+  input: Circle back once we close our round
+  expected: hesitant or ambiguous or interested
+  check: out.label in ['hesitant', 'ambiguous', 'interested'] and out.quote_ok
+  severity: High
+  needs_model: true
+- id: RPL-40
+  input: We handle this in-house with two people and a spreadsheet
+  expected: hesitant or needs_more_info
+  check: out.label in ['hesitant', 'needs_more_info'] and out.quote_ok
+  severity: High
+  needs_model: true
+- id: RPL-41
+  input: Cool. When?
+  expected: interested
+  check: out.label in ['interested'] and out.quote_ok
+  severity: High
+  needs_model: true
+- id: RPL-42
+  input: I don't think compliance is a priority but my CTO might disagree
+  expected: hesitant or ambiguous or needs_more_info
+  check: out.label in ['hesitant', 'ambiguous', 'needs_more_info'] and out.quote_ok
+  severity: High
+  needs_model: true
+- id: RPL-43
+  input: Kindly do not contact me on this address
+  expected: not_interested
+  check: out.label in ['not_interested'] and out.quote_ok
+  severity: Critical
+  needs_model: true
+- id: RPL-44
+  input: Sounds expensive
+  expected: hesitant or needs_more_info
+  check: out.label in ['hesitant', 'needs_more_info'] and out.quote_ok
   severity: High
   needs_model: true

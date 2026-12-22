@@ -70,7 +70,8 @@ def dp3_scraper(c):
 def dp6_replies(c):
     from app.agent.classifier import read
     from app.research.evidence import norm
-    r = read(c["input"], company="Acme")
+    r = read(c["input"], company="Acme", contact="Priya Nair", history="[Sprinto] Hi Priya, I saw Acme is hiring a GRC Analyst. Sprinto automates "
+             "compliance for SOC 2 and ISO 27001. Would a 30-minute call be useful?")
     return NS(out=NS(label=r.label, sub=r.sub, reason=r.reason, quote=r.quote, quote_ok=norm(r.quote) in norm(c["input"])))
 
 
@@ -232,8 +233,8 @@ def main() -> int:
     from app import llm
     from app.config import settings
     jobs = [(d["runner"], d["area"], c) for f in sorted((HERE / "cases").glob("*.yaml")) for d in [yaml.safe_load(f.read_text())] for c in d["cases"]]
-    with ProcessPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as ex:
-        res = list(ex.map(run_case, jobs, chunksize=4))
+    with ProcessPoolExecutor(max_workers=24 if llm.enabled() else min(8, os.cpu_count() or 2)) as ex:   # with a model it is all network waiting
+        res = list(ex.map(run_case, jobs, chunksize=1 if llm.enabled() else 4))
     sev = {k: [sum(r["status"] == "pass" for r in res if r["severity"] == k), sum(r["status"] != "skip" for r in res if r["severity"] == k)] for k in ("Critical", "High", "Low")}
     ran = sum(v[1] for v in sev.values())
     summary = {"passed": sum(v[0] for v in sev.values()), "total": ran, "skipped": len(res) - ran, "by_severity": sev, "ship": sev["Critical"][0] == sev["Critical"][1]}

@@ -16,7 +16,7 @@ This is the real app with a simulated web, mailbox and prospects. The page says 
 ## Go live
 
 1. **Database:** create a free Neon project and copy its connection string into `DATABASE_URL`.
-2. **AI:** create a Gemini key and set `GEMINI_API_KEY`.
+2. **AI:** set `OPENAI_API_KEY` or `GEMINI_API_KEY`. With only an OpenAI key, `gpt-5.4-mini` reads and writes and `gpt-4.1` gives the second opinion; change them with `LLM_MODEL` and `JUDGE_MODEL`.
 3. **Google:** in Google Cloud, enable the Gmail API and Calendar API, and create an OAuth client of type *Desktop app*. Put its id and
    secret in `.env`, then run `python -m app.google_login` on your computer and copy the printed `GOOGLE_REFRESH_TOKEN`.
    While the consent screen is in *Testing*, the token stops working after 7 days.
@@ -50,5 +50,5 @@ python -m pytest -q -n auto     # unit tests, whole conversations, random conver
 python -m evals                 # the test table by decision point; the report appears on the Evals tab
 ```
 
-`python -m evals` uses the real model when `GEMINI_API_KEY` is set, and the keyword fallback when it isn't. The report says which.
+`python -m evals` uses the real model when an AI key is set, and the keyword fallback when it isn't. The report says which.
 To measure agreement with your own judgement, fill `evals/my_labels.csv` (`website,fit,right_website`) and add `--label-set`.

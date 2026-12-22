@@ -8,10 +8,11 @@ from app.drafting import validators as V
 from app.events import emit
 
 ASK = "Would a 30-minute call be useful?"
-MODEL_SUBS = {"question", "send_info", "wrong_product", "has_tool", "comparing", "no_budget", "sceptical", "needs_internal_check"}
+MODEL_SUBS = {"shares_pain", "question", "send_info", "wrong_product", "has_tool", "comparing", "no_budget", "sceptical", "needs_internal_check"}
 
 GOALS = {
     "question": "Answer exactly what they asked, first.",
+    "shares_pain": "Show you understood the specific problem in one sentence, then say in one sentence how Sprinto takes that work away.",
     "send_info": "Give a short summary in the email itself (what Sprinto does, two facts). Never promise an attachment or link.",
     "wrong_product": "Say plainly that Sprinto doesn't do that; say in one sentence what it does do.",
     "has_tool": "Respect the choice, never criticise the other tool, ask one honest question about what they would still change.",
@@ -24,6 +25,8 @@ GOALS = {
 TEMPLATES = {
     "question": "Good question. In short, Sprinto automates compliance for SOC 2, ISO 27001, GDPR and HIPAA, and collects the "
                 "audit evidence from the tools you already use. I'll check the specific point with the team so you get an exact answer.",
+    "shares_pain": "That sounds familiar. Sprinto collects the audit evidence automatically and monitors controls continuously, so "
+                   "security reviews take much less of the team's time.",
     "send_info": "Here is the short version. Sprinto automates compliance for SOC 2, ISO 27001, GDPR, HIPAA and 200+ frameworks. It "
                  "connects to 300+ cloud, identity, HR and SaaS tools, collects the audit evidence, and monitors controls continuously.",
     "wrong_product": "Sprinto doesn't offer that. What it does is automate compliance work for SOC 2, ISO 27001, GDPR and HIPAA, "
@@ -125,7 +128,7 @@ def answer(sub: str, *, ctx: dict, with_slots: bool) -> tuple[str, bool]:
                          meta={"sub": sub, "reply": ctx["reply"], "attempt": attempt, "with_slots": with_slots})
         if not o:
             break
-        body = o["body"].strip()
+        body = o["body"].strip().replace("\u2019", "'").replace("\u2018", "'")
         problems = V.check_message(body, corpus=corpus, max_words=130, max_questions=1, min_words=6, other_companies=ctx.get("others"))
         if not problems:
             return body, o.get("answered") is not False
