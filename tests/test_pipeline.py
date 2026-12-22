@@ -73,7 +73,7 @@ def test_hunter_stops_after_429():
     with W.FakeWeb(sites, hunter={f"co{i}.com": 429 for i in range(3)}) as w:
         pipeline.WORKERS = 1
         pipeline.run_sync("manual_list", list(sites))
-        pipeline.WORKERS = 6
+        pipeline.WORKERS = 10
         n = sum("hunter" in u for u in w.requests)
     assert n == 1, "no Hunter call after a 429"
 
@@ -92,3 +92,19 @@ def test_headline_names():
     assert n("Egypt’s Bokra raises $5M") == "Bokra" and n("Quantum firm (ORCA Computing) raises $9M Series B") == "ORCA Computing"
     assert n("It raises $5M Series A") is None and n("Ramp hits $78B valuation, raises $1B") is None
     assert n("AI startup Acme Labs raises $20M Series A") == "Acme Labs"
+
+
+def test_customers_quoted_on_the_site_are_not_staff():
+    from app.contacts.finder import works_here
+    assert not works_here("Compliance Manager - Michael J. Gallagher", "Converge") and not works_here("CTO at OtherCo", "Converge")
+    assert works_here("Head of Security - EMEA", "Converge") and works_here("CEO, Converge", "Converge") and works_here("CEO & Co-founder", "Converge")
+
+
+def test_namesake_website_is_rejected():
+    from app import llm
+    from app.discovery import website
+    llm.set_fake(lambda task, prompt, meta: {"same": "sensors" not in prompt} if task == "same_company" else None)
+    right = W.page("Converge Insurance", "<p>Converge is the cyber insurance platform for brokers and businesses of every size in the market.</p>" * 2)
+    wrong = W.page("Converge", "<p>Converge makes concrete sensors for building sites and helps contractors pour concrete insurance claims.</p>" * 2)
+    with W.FakeWeb({"converge.com": W.site(wrong), "converge.ai": W.site(right)}):
+        assert website.resolve("Converge", context="Cyber insurance startup Converge raises Series B")[0] == "https://converge.ai"

@@ -347,7 +347,8 @@ def reset_if_asked() -> bool:
     rid = os.environ.get("RESET_ID", "").strip()
     if not rid or get_setting("reset_id") == rid:
         return False
-    Base.metadata.drop_all(engine())
+    keep = ApiCache.__table__                      # paid lookups (Hunter) are kept, so a rehearsal doesn't spend credits twice
+    Base.metadata.drop_all(engine(), tables=[t for t in Base.metadata.sorted_tables if t is not keep])
     Base.metadata.create_all(engine())
     set_setting("reset_id", rid)
     return True

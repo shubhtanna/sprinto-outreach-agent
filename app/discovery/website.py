@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
+from app import llm
 from app.research import fetch as F
 from app.research.search import search
 
@@ -58,7 +59,21 @@ def check(url: str, name: str, context: str = "", need_context: bool = False) ->
         return None
     if need_context and not context_matches(context, name, page):
         return None
-    return page
+    return page if same_company(name, context, page) else None
+
+
+def same_company(name: str, context: str, page: F.Page) -> bool:
+    """Two companies often share a name. The model compares what the news says with what the homepage says; it may only
+    reject a site, never invent one. Without a model, the keyword match above is all we have."""
+    if not context.strip():
+        return True
+    o = llm.ask_json("same_company", "You check whether a news item and a website are about the same company. Return JSON only.",
+                     f"COMPANY: {name}\nNEWS: {llm.wrap_untrusted('NEWS', context[:600])}\nWEBSITE {page.final_url}: "
+                     f"{llm.wrap_untrusted('HOMEPAGE', page.title + chr(10) + page.text[:2500])}\n"
+                     'Return {"same": true|false, "why": "<max 12 words>"}. false if the business is clearly different (another industry or product). '
+                     "true if it fits, or if the news says too little to tell.", temperature=0, cache=True,
+                     validate=lambda x: None if isinstance(x, dict) and isinstance(x.get("same"), bool) else "need same", meta={"company": name})
+    return True if o is None else o["same"]
 
 
 def resolve(name: str, *, hint: str | None = None, article_links: list[str] | None = None,

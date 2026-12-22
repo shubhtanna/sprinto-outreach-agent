@@ -29,7 +29,7 @@ from app.research import investigate as R
 from app.timeutil import utcnow
 
 _run_lock = threading.Lock()
-WORKERS = 6
+WORKERS = 10
 
 
 def is_running() -> bool:
@@ -183,7 +183,7 @@ def _work_through(run_id: int, cands: list[stage1.Candidate], want: int) -> tupl
                     return
                 c = queue.pop(0)
             try:
-                site, home, _how = website.resolve(c.company, hint=c.website, context=f"{c.one_liner or ''} {c.item.title}")
+                site, home, _how = website.resolve(c.company, hint=c.website, context=f"{c.one_liner or ''} {c.item.title} {c.item.summary[:300]}")
             except Exception:  # noqa: BLE001 - one odd website must not stop the others
                 site = None
             if not site:

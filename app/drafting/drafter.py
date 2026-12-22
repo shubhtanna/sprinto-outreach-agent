@@ -27,10 +27,12 @@ FACTS about Sprinto (the only things you may say about Sprinto; cite the id):
 Contact context: {brief}
 {learning}
 Rules:
-- Open with one specific, checkable observation about {company} from the EVIDENCE (never small talk or flattery).
-- Then one sentence on why that matters now (audit work, enterprise security reviews).
-- Then at most ONE Sprinto fact. Keep the pitch short and late.
-- End with exactly one short ask: a 30-minute call. Do not mention any date or time.
+- Write to {name} directly, as "you" and "your". Never talk about them or {company} in the third person like a report.
+- Open with ONE specific thing you noticed about {company}, in natural words: "Saw you're hiring...", "Congrats on...", "Noticed your enterprise
+  plan has SSO...". Never "{company} says...", never small talk or flattery, never point out something they lack.
+- Then one plain sentence on why that usually brings security reviews or audit work.
+- Then at most ONE Sprinto fact, short.
+- End with exactly one short question asking for a 30-minute call, max 12 words. Do not mention any date or time.
 - The body must name {company}. 50 to 110 words. No greeting line, no sign-off (code adds them).
 - Never state a number unless it appears in EVIDENCE or FACTS. No prices, guarantees, urgency, or competitor names.
 
@@ -60,9 +62,6 @@ def build_index(company: Company, contact: Contact | None) -> dict[str, dict]:
     if c.get("status") == "in_progress":
         idx["compliance_status"] = {"text": (c["evidence"] or [{"text": "in progress"}])[0]["text"],
                                     "url": (c["evidence"] or [{}])[0].get("url"), "topic": "certification audit in progress " + " ".join(c["frameworks"])}
-    if c.get("status") == "not_mentioned" and ev.get("enterprise_focus", {}).get("value"):
-        idx["no_cert"] = {"text": f"{company.name} shows no SOC 2 or ISO 27001 certification on its site", "url": company.website,
-                          "topic": "no certification compliance SOC 2 ISO 27001 yet site"}
     if contact and contact.name:
         idx["contact"] = {"text": f"{contact.name}, {contact.title}", "url": None, "topic": contact.title or ""}
     facts = re.findall(r"^- (F\d+): (.+)$", V.facts_text(), re.M)
@@ -82,6 +81,10 @@ def check_draft(subject: str, body: str, claims: list, idx: dict, company_name: 
         problems.append("subject too long")
     if not re.search(r"30[- ]?min", body, re.I) and re.search(r"\b(1[05]|20|25|45|60)[- ]?min", body, re.I):
         problems.append("call length must be 30 minutes")
+    if re.match(rf"\W*{re.escape(company_name)}(?:'s|\u2019s)?\s+(?:site\s+|website\s+)?(?:says|shows|states|claims|has no|lacks)\b", body, re.I):
+        problems.append("opener reads like a report; write to them directly")
+    if "?" not in body[-160:]:
+        problems.append("must end with one short question")
     prospect_claims = 0
     for c in claims or []:
         if not isinstance(c, dict):

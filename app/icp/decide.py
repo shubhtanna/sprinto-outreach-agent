@@ -69,7 +69,7 @@ def decide(f: Facts) -> Decision:
     if f.sprinto_customer:
         return Decision(False, "dropped", REASON_CUSTOMER, notes=["Trust centre is powered by Sprinto."])
     if f.b2b is False:
-        return Decision(False, "dropped", REASON_NOT_B2B, notes=["The site sells to consumers, not businesses."])
+        return Decision(False, "dropped", REASON_NOT_B2B, notes=["The main product is not software sold to businesses."])
     if f.stage in STAGE_OUT:
         return Decision(False, "dropped", REASON_STAGE, notes=[f"Funding stage is {f.stage}, outside Series A-C."])
     part = size_partition(f.employees)
@@ -178,7 +178,7 @@ def why_fit(name: str, ev: dict, decision: Decision) -> tuple[str, list[dict]]:
     if ev["certified"]["status"] == "in_progress":
         parts.append(f"{', '.join(ev['certified']['frameworks']) or 'certification'} in progress")
     elif ev["certified"]["value"] is not True:
-        parts.append("no SOC 2 yet")
+        parts.append("no SOC 2 found on its site")
     if ev["enterprise_focus"]["value"]:
         parts.append("selling to enterprises")
     if ev["regulated_data"]["areas"]:

@@ -42,11 +42,13 @@ def works_here(title: str, company: str) -> bool:
     """'Head of Compliance, OtherCo' on Acme's homepage is a customer testimonial, not Acme staff."""
     if FORMER.search(title or ""):
         return False
-    m = re.search(r"(?:,|\bat\b|@|\|)\s*([A-Z][\w&.' -]{1,40})\s*$", title or "")
+    m = re.search(r"(?:,|\bat\b|@|\||\s[-\u2013\u2014])\s*([A-Z][\w&.' -]{1,40})\s*$", title or "")
     if not m:
         return True
     other = re.sub(r"[^a-z0-9]", "", m.group(1).lower())
     mine = re.sub(r"[^a-z0-9]", "", company.lower())
+    if re.fullmatch(r"(?:emea|apac|americas|global|north america|europe|uk|us|usa|india)", m.group(1).strip(), re.I):
+        return True
     if tier_of(m.group(1)) or other in ("cofounder", "founder", "cofounderceo"):
         return True
     return bool(mine) and (other.startswith(mine[:5]) or mine.startswith(other[:5]))

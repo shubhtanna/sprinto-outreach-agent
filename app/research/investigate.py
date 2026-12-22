@@ -29,7 +29,7 @@ PAGE_PROMPT = """Company: {company} ({website}). Page type: {kind}. URL: {url}
 
 Return JSON:
 {{"one_liner": "<what they sell and to whom, max 15 words, or null>",
- "b2b": {{"value": true|false|null, "quote": "<exact quote naming who buys it, or null>"}},
+ "b2b": {{"value": true|false|null, "quote": "<exact quote showing what the product is and who buys it, or null>"}},
  "certification": {{"status": "certified"|"in_progress"|null, "frameworks": ["SOC 2"|"ISO 27001"|"HIPAA"|"GDPR"|"PCI DSS"],
                    "quote": "<exact quote or null>"}},
  "is_compliance_vendor": true|false, "vendor_quote": "<exact quote if their own product is compliance automation, else null>",
@@ -38,7 +38,9 @@ Return JSON:
  "funding_stage": {{"value": "Seed"|"Series A"|"Series B"|"Series C"|"Series D+"|"Public"|null, "quote": "<exact quote or null>"}},
  "regulated_data": {{"areas": ["Healthcare (HIPAA)"|"Financial services"|"HR & employee data"|"Public sector"], "quote": "<exact quote or null>"}},
  "people": [{{"name": "...", "title": "..."}}]}}
-Rules: "certified" only if THIS company states it holds a certification now (not its customers). GDPR mentioned in a
+Rules: b2b is true only if the main product is SOFTWARE (SaaS, platform, API) sold to businesses; false if it is hardware, a consumer
+product, or mainly a service; null if the page doesn't show it. is_compliance_vendor means security-compliance automation (SOC 2, ISO 27001).
+"certified" only if THIS company states it holds a certification now (not its customers). GDPR mentioned in a
 cookie notice is not a certification. people = leaders who work at {company}; never customers quoted in testimonials.
 Use null when the page does not say.
 

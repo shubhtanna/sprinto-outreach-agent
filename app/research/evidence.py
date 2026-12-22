@@ -273,7 +273,10 @@ def merge_llm(ev: dict, out: dict, page_text: str, url: str, kind: str) -> list[
     if isinstance(b, dict) and b.get("value") in (True, False):
         quote = q(b.get("quote"))
         if quote:
-            set_bool(ev["b2b"], b["value"], quote, url)
+            if kind in ("home", "about", "product"):   # it read the page; that beats counting words
+                ev["b2b"] = {"value": b["value"], "evidence": [{"text": quote[:300], "url": url}]}
+            else:
+                set_bool(ev["b2b"], b["value"], quote, url)
     c = out.get("certification") or {}
     if isinstance(c, dict) and c.get("status") in ("certified", "in_progress"):
         quote = q(c.get("quote"))

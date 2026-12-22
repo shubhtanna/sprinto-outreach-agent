@@ -12,6 +12,7 @@ from app.research import fetch as F
 
 _cache: dict[str, list | None] = {}
 STATS = {"queries": 0}
+_ddg = {"fails": 0}             # the free fallback often blocks servers: after 3 failures in a row, stop waiting for it
 
 
 def search(query: str, n: int = 6) -> list[dict] | None:
@@ -30,9 +31,9 @@ def search(query: str, n: int = 6) -> list[dict] | None:
                        for x in r.json().get("organic", [])[:n]]
         except Exception:
             out = None
-    if out is None:
+    if out is None and _ddg["fails"] < 3:
         try:
-            with httpx.Client(timeout=15, headers={"User-Agent": F.UA}, transport=F.TRANSPORT,
+            with httpx.Client(timeout=8, headers={"User-Agent": F.UA}, transport=F.TRANSPORT,
                               follow_redirects=True) as c:
                 r = c.post("https://html.duckduckgo.com/html/", data={"q": query})
             if r.status_code == 200:
@@ -50,6 +51,7 @@ def search(query: str, n: int = 6) -> list[dict] | None:
                                 "snippet": sn.get_text(" ", strip=True) if sn else ""})
         except Exception:
             out = None
+        _ddg["fails"] = 0 if out else _ddg["fails"] + 1
     _cache[query] = out
     return out
 
