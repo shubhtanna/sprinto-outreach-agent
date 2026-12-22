@@ -35,7 +35,7 @@ h2 b,.steps b{background:var(--gold);color:#fff;width:23px;height:23px;border-ra
 .a4,.a5,.a6{height:480px;display:flex;flex-direction:column}#convs,#chain,#reading{overflow:auto;flex:1;overflow-wrap:anywhere;margin:0 -6px;padding:0 6px}
 .scroll{overflow:auto;margin:0 -18px;padding:0 18px}
 table{border-collapse:collapse;width:100%}th{font-weight:500;color:var(--mute);text-align:left;font-size:12.5px;position:sticky;top:0;background:#fff;z-index:1}
-th,td{padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}tbody tr:last-child td{border-bottom:0}
+th,td{padding:10px 10px 10px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}tbody tr:last-child td{border-bottom:0}.other th{white-space:nowrap}
 #fits{table-layout:fixed;font-size:14px}#fits th:nth-child(1){width:18%}#fits th:nth-child(3){width:13%}#fits th:nth-child(4){width:16%}#fits th:nth-child(5){width:20%}
 #fits td:first-child,#fits th:first-child{padding-left:12px}#fits tbody tr{cursor:pointer}#fits tbody tr:hover{background:var(--soft)}#fits tr.sel{background:var(--gold-bg)}#fits tr.sel td:first-child{box-shadow:inset 3px 0 var(--gold)}
 #fits td:first-child button{all:unset;cursor:pointer;font-weight:650;font-size:14.5px}.st{display:block;font-size:12.5px;color:var(--mute);margin-top:2px}.st.ok{color:var(--g)}

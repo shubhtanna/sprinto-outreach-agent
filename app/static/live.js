@@ -7,7 +7,7 @@ const h = (tag, props, ...kids) => {
     if (v == null || v === false) continue;
     if (k.startsWith("on")) e[k] = v; else if (k === "class") e.className = v; else if (k === "value") e.value = v; else e.setAttribute(k, v === true ? "" : v);
   }
-  e.append(...kids.flat().filter(k => k != null && k !== false));
+  e.append(...kids.flat(Infinity).filter(k => k != null && k !== false));
   return e;
 };
 const LABEL = {interested: "Interested", needs_more_info: "Needs more info", hesitant: "Hesitant", not_interested: "Not interested", ambiguous: "Ambiguous"};
