@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from app.research.evidence import size_label
 from app.constants import (REASON_CERTIFIED, REASON_COMPETITOR, REASON_CUSTOMER, REASON_NOT_B2B, REASON_SIZE,
                            REASON_STAGE, SIZE_BAND, SIZE_SOFT)
 
@@ -23,6 +24,7 @@ STAGE_OUT = ("Seed", "Pre-seed", "Series D+", "Public", "Other")
 class Facts:
     stage: str | None = None            # Series A/B/C, Seed, Series D+, Public, None
     employees: int | None = None
+    size_range: tuple[int, int] | None = None   # e.g. LinkedIn's "51-200 employees"
     b2b: bool | None = None
     certified: bool | None = None
     competitor: bool = False
@@ -44,7 +46,12 @@ class Decision:
         return " ".join(self.notes)
 
 
-def size_partition(n: int | None) -> str:
+def size_partition(n: int | None, rng=None) -> str:
+    """A published range is only rejected when all of it is far outside: "11-50" may well be 45 people."""
+    if rng:
+        if rng[0] >= SIZE_BAND[0] and rng[1] <= SIZE_BAND[1]:
+            return "within"
+        return "near_band" if rng[0] <= SIZE_SOFT[1] and rng[1] >= SIZE_SOFT[0] else "far_outside"
     if n is None:
         return "missing"
     lo, hi = SIZE_BAND
@@ -72,12 +79,13 @@ def decide(f: Facts) -> Decision:
         return Decision(False, "dropped", REASON_NOT_B2B, notes=["The main product is not software sold to businesses."])
     if f.stage in STAGE_OUT:
         return Decision(False, "dropped", REASON_STAGE, notes=[f"Funding stage is {f.stage}, outside Series A-C."])
-    part = size_partition(f.employees)
+    part = size_partition(f.employees, f.size_range)
+    shown = f"{f.size_range[0]}-{f.size_range[1]}" if f.size_range else str(f.employees)
     if part == "far_outside":
         lo, hi = SIZE_BAND
         side = "above" if (f.employees or 0) > hi else "below"
         return Decision(False, "dropped", REASON_SIZE,
-                        notes=[f"{f.employees} employees is far {side} the {lo}-{hi} band; soft judgement still has "
+                        notes=[f"{shown} employees is far {side} the {lo}-{hi} band; soft judgement still has "
                                f"a limit, this is not close enough."])
     # unclear B2B -> a human decides (never silently kept or dropped)
     if f.b2b is None:
@@ -93,11 +101,11 @@ def decide(f: Facts) -> Decision:
         penalty += 10
         notes.append("Funding stage not found; kept at a lower rank and flagged.")
     if part == "within":
-        notes.append(f"{f.employees} employees, inside the {SIZE_BAND[0]}-{SIZE_BAND[1]} band.")
+        notes.append(f"{shown} employees, inside the {SIZE_BAND[0]}-{SIZE_BAND[1]} band.")
     elif part == "near_band":
         lo, hi = SIZE_BAND
-        notes.append(f"{f.employees} employees is near-band: just outside {lo}-{hi} but reasonably close, "
-                     f"so it is accepted on the soft boundary.")
+        notes.append(f"{shown} employees is near-band: " + ("the published range overlaps the edge of " if f.size_range else "just outside ") +
+                     f"{lo}-{hi} but reasonably close, so it is accepted on the soft boundary.")
         flags.append("size_near_band")
         penalty += 3
     else:
@@ -118,6 +126,7 @@ def facts_from_evidence(ev: dict, stage_hint: str | None = None) -> Facts:
     return Facts(
         stage=stage,
         employees=ev.get("size", {}).get("value"),
+        size_range=tuple(ev["size"]["range"]) if ev.get("size", {}).get("range") else None,
         b2b=ev.get("b2b", {}).get("value"),
         certified=ev.get("certified", {}).get("value"),
         competitor=bool(ev.get("competitor", {}).get("value")),
@@ -159,7 +168,7 @@ def score(ev: dict, decision: Decision) -> tuple[float, list[str]]:
     add("security_hiring", ev["security_hiring"]["value"] is True)
     add("regulated_data", ev["regulated_data"]["value"] is True)
     add("stage_known", bool(ev["stage"].get("funding_stage")))
-    add("size_in_band", size_partition(ev["size"]["value"]) == "within")
+    add("size_in_band", size_partition(ev["size"]["value"], ev["size"].get("range")) == "within")
     return max(0.0, pts - decision.rank_penalty), reasons
 
 
@@ -172,7 +181,7 @@ def why_fit(name: str, ev: dict, decision: Decision) -> tuple[str, list[dict]]:
     if ev["one_liner"]:
         parts.append(ev["one_liner"].rstrip("."))
     if ev["size"]["value"]:
-        parts.append(f"{ev['size']['value']} staff")
+        parts.append(size_label(ev))
     if ev["compliance_hiring"]["value"] and ev["compliance_hiring"]["roles"]:
         parts.append(f"hiring a {ev['compliance_hiring']['roles'][0]}")
     if ev["certified"]["status"] == "in_progress":

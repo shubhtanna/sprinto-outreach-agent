@@ -186,24 +186,34 @@ class Investigation:
             return False
 
     # ---------------------------------------------------------------- search signals (size, hiring)
+    def own_linkedin(self, link: str) -> bool:
+        """linkedin.com/company/cruxinformatics is not Crux. The page name must be the company's name or domain, give or
+        take a common suffix."""
+        m = re.search(r"linkedin\.com/company/([^/?#]+)", link or "")
+        if not m:
+            return False
+        c = lambda x: re.sub(r"[^a-z0-9]", "", x.lower())      # noqa: E731
+        slug, label = c(m.group(1)), c(self.domain.rsplit(".", 1)[0])
+        tail = r"(?:hq|io|ai|inc|ltd|labs|app|tech|software|technologies|com|official|gmbh|global)?"
+        return any(re.fullmatch(re.escape(n) + tail, slug) for n in {c(self.name), label, c(self.domain)} if n)
+
     def search_signals(self) -> None:
         if self.ev["size"]["value"] is None:
             res = search(f'site:linkedin.com/company "{self.name}" employees') or []
-            for r in res[:4]:
+            own = [r for r in res if self.own_linkedin(r["link"])]
+            for r in own:                              # LinkedIn's official band first, then a plain count
                 txt = f"{r['title']} {r['snippet']}"
-                if not mentions(self.name, txt):
-                    continue
-                m = E.SIZE_RANGE.search(txt) or E.SIZE_ONE.search(txt)
+                m = E.SIZE_RANGE.search(txt)
                 if m:
-                    try:
-                        if m.re is E.SIZE_RANGE:
-                            n = (int(m.group(1).replace(",", "")) + int(m.group(2).replace(",", ""))) // 2
-                        else:
-                            n = int(m.group(1).replace(",", ""))
-                        E.set_size(self.ev, n, E.snippet(txt, m), r["link"])
+                    E.set_size_range(self.ev, int(m.group(1).replace(",", "")), int(m.group(2).replace(",", "")), E.snippet(txt, m), r["link"])
+                    break
+            if self.ev["size"]["value"] is None:
+                for r in own:
+                    txt = f"{r['title']} {r['snippet']}"
+                    m = E.SIZE_ONE.search(txt)
+                    if m and int(m.group(1).replace(",", "")) >= 15:
+                        E.set_size(self.ev, int(m.group(1).replace(",", "")), E.snippet(txt, m), r["link"])
                         break
-                    except ValueError:
-                        pass
         if self.ev["compliance_hiring"]["value"] is not True:
             res = search(f'(site:linkedin.com/jobs OR site:wellfound.com OR site:indeed.com) "{self.name}" '
                          f'(compliance OR GRC OR "SOC 2" OR security OR risk)') or []

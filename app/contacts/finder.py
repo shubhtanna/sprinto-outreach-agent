@@ -99,6 +99,7 @@ def collect(company: str, domain: str, ev: dict) -> tuple[list[dict], str | None
     def add(name, title, email=None, status=None, source="", conf=0):
         if not name or not title or not works_here(title, company):
             return
+        title = re.sub(rf"\s*(?:,|\bat\b|\bof\b|@|\|)\s*{re.escape(company)}\b.*$", "", title, flags=re.I).strip() or title
         k = ascii_key(name)
         if not k:
             return

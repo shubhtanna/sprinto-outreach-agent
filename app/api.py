@@ -279,7 +279,7 @@ def companies():
     with session() as s:
         crm = {r.company_id: r.stage for r in s.scalars(select(CrmRecord))}
         return [{"id": c.id, "name": c.name, "website": c.website, "status": c.status, "fit": c.icp_fit, "reason": c.reason or c.reasoning, "stage": c.stage,
-                 "employees": c.employees, "score": c.score, "crm": crm.get(c.id, "New lead" if c.icp_fit else ""), "pages": c.pages}
+                 "employees": "-".join(map(str, c.evidence["size"]["range"])) if (c.evidence.get("size") or {}).get("range") else c.employees, "score": c.score, "crm": crm.get(c.id, "New lead" if c.icp_fit else ""), "pages": c.pages}
                 for c in s.scalars(select(Company).order_by(Company.id.desc()).limit(300))]
 
 

@@ -25,6 +25,14 @@ def _blocked(url: str) -> bool:
     return any(d == b or d.endswith("." + b) for b in BLOCKED)
 
 
+def _owns(name: str, link: str) -> bool:
+    """The company's name (or its first word) must be in the main part of the domain."""
+    host = F.domain_of(link).split(".")
+    main = re.sub(r"[^a-z0-9]", "", host[-3] if len(host) > 2 and len(host[-2]) <= 3 else host[-2] if len(host) > 1 else host[0])
+    full, first = re.sub(r"[^a-z0-9]", "", name.lower()), re.sub(r"[^a-z0-9]", "", name.lower().split()[0])
+    return full[:8] in main or main in full or (len(first) >= 4 and first in main)
+
+
 def name_matches(name: str, page: F.Page) -> bool:
     hay = (page.title + " " + page.text[:3000]).lower()
     n = name.lower()
@@ -93,8 +101,8 @@ def resolve(name: str, *, hint: str | None = None, article_links: list[str] | No
                 return f"https://{F.domain_of(pg.final_url or link)}", pg, "article_link"
     res = search(f'"{name}" {" ".join(context.split()[:8])} official site') or []
     for r in res[:5]:
-        if _blocked(r["link"]):
-            continue
+        if _blocked(r["link"]) or not _owns(name, r["link"]):
+            continue                                   # an article about the company is not its website
         pg = check(r["link"], name, context, need_context=True)
         if pg:
             return f"https://{F.domain_of(pg.final_url or r['link'])}", pg, "search"

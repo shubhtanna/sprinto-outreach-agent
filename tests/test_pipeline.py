@@ -108,3 +108,18 @@ def test_namesake_website_is_rejected():
     wrong = W.page("Converge", "<p>Converge makes concrete sensors for building sites and helps contractors pour concrete insurance claims.</p>" * 2)
     with W.FakeWeb({"converge.com": W.site(wrong), "converge.ai": W.site(right)}):
         assert website.resolve("Converge", context="Cyber insurance startup Converge raises Series B")[0] == "https://converge.ai"
+
+
+def test_size_ranges_and_namesake_pages():
+    from app.discovery.website import _owns
+    from app.icp.decide import Facts, decide
+    from app.research import evidence as E
+    from app.research.investigate import Investigation
+    d = lambda r: decide(Facts(stage="Series A", b2b=True, certified=False, employees=sum(r) // 2, size_range=r))
+    assert d((51, 200)).shortlisted and "near-band" not in d((51, 200)).reasoning
+    assert d((11, 50)).shortlisted and "near-band" in d((11, 50)).reasoning and d((201, 500)).shortlisted
+    assert not d((2, 10)).shortlisted and d((501, 1000)).reason == "size far outside band"
+    i = Investigation("Crux", "https://crux.com", E.new_map())
+    assert i.own_linkedin("https://www.linkedin.com/company/crux") and i.own_linkedin("https://in.linkedin.com/company/crux-hq?trk=x")
+    assert not i.own_linkedin("https://www.linkedin.com/company/cruxinformatics") and not i.own_linkedin("https://www.google.com/goto?url=x")
+    assert _owns("NetBox Labs", "https://netboxlabs.com") and _owns("Acme", "https://getacme.co.uk") and not _owns("Metafin", "https://bfsi.eletsonline.com")

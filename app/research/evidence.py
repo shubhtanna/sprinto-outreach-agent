@@ -203,7 +203,7 @@ def extract_rules(ev: dict, text: str, url: str, kind: str, company: str = "") -
     m = SIZE_RANGE.search(text)
     if m:
         lo, hi = int(m.group(1).replace(",", "")), int(m.group(2).replace(",", ""))
-        set_size(ev, (lo + hi) // 2, snippet(text, m), url)
+        set_size_range(ev, lo, hi, snippet(text, m), url)
     else:
         for m in SIZE_ONE.finditer(text):
             n = int(m.group(1).replace(",", ""))
@@ -227,6 +227,17 @@ def set_size(ev: dict, n: int, text: str, url: str) -> None:
     if ev["size"]["value"] is None:
         ev["size"]["value"] = n
         add_quote(ev["size"], text, url)
+
+
+def set_size_range(ev: dict, lo: int, hi: int, text: str, url: str) -> None:
+    if ev["size"]["value"] is None:
+        ev["size"].update(value=(lo + hi) // 2, range=[lo, hi])
+        add_quote(ev["size"], text, url)
+
+
+def size_label(ev: dict) -> str | None:
+    r = ev["size"].get("range")
+    return f"{r[0]}-{r[1]} staff" if r else f"{ev['size']['value']} staff" if ev["size"]["value"] else None
 
 
 def apply_jobs(ev: dict, titles: list[str], url: str, *, authoritative: bool, page_text: str = "",
