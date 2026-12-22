@@ -30,6 +30,7 @@ import httpx
 import app.constants as constants
 
 ME = os.environ.get("PROSPECT_EMAIL", "prospect@example.com").strip().lower()
+STARTED = int(time.time()) - 5                   # never mix in emails from an earlier run
 constants.RECIPIENT = ME                          # before anything else imports it; this process only
 
 from sqlalchemy import select
@@ -156,7 +157,7 @@ class RealInbox:
         return self._req("GET", "/profile")["emailAddress"].lower()
 
     def mails(self, company: str) -> list[P.Inbound]:
-        q = f'from:{settings.sender_email} subject:"{company}" newer_than:1h in:anywhere'
+        q = f'from:{settings.sender_email} subject:"{company}" after:{STARTED} in:anywhere'
         ids = [m["id"] for m in self._req("GET", "/messages", params={"q": q, "maxResults": 30}).get("messages", [])]
         for i in ids:
             if i not in self.cache:
@@ -311,7 +312,8 @@ def main() -> int:
     checks = [("every meeting is a valid time", valid), ("no two meetings back to back", gaps), ("every email went to the one allowed address", sent_to == {ME})]
     good = sum(t["ok"] for t in turns) + sum(ok for _, ok in checks)
     total = len(turns) + len(checks)
-    head = f"{good} of {total} checks passed. Reply time: median {lat[len(lat) // 2] if lat else '-'} s, slowest {lat[-1] if lat else '-'} s."
+    spam = sum(bool(m.headers.get("spam")) for m in getattr(inbox, "cache", {}).values())
+    head = f"{good} of {total} checks passed. Reply time: median {lat[len(lat) // 2] if lat else '-'} s, slowest {lat[-1] if lat else '-'} s. Emails that landed in spam: {spam}."
     md = ["# Two-inbox test: " + ("offline" if OFFLINE else "real Gmail to real Gmail"), "", head, ""] + [f"- {'pass' if ok else 'FAIL'}: {n}" for n, ok in checks]
     for r in res:
         md += ["", f"## {r['company']}", "", "**First email**", "", *["> " + x for x in r["first"].splitlines()]]

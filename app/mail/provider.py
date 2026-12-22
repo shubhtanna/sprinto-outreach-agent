@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import base64
+import html as _html
 import itertools
 import re
 import threading
@@ -44,6 +45,16 @@ class Sent:
     rfc_id: str | None
 
 
+def as_html(text: str) -> str:
+    """The same words, as a normal-looking email: no logo, no tracking, no styling beyond what a person's email has."""
+    paras = []
+    for p in re.split(r"\n\s*\n", text.strip()):
+        t = _html.escape(p.strip()).replace("\n", "<br>")
+        t = re.sub(r"(https://[^\s<]+)", r'<a href="\1">\1</a>', t)
+        paras.append(f"<p>{t}</p>")
+    return '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">' + "".join(paras) + "</div>"
+
+
 class GmailProvider:
     name = "gmail"
 
@@ -60,6 +71,7 @@ class GmailProvider:
             m["In-Reply-To"] = in_reply_to
             m["References"] = in_reply_to
         m.set_content(body)
+        m.add_alternative(as_html(body), subtype="html")      # plain text alone arrives with lines broken mid-sentence
         payload = {"raw": base64.urlsafe_b64encode(m.as_bytes()).decode()}
         if thread_id:
             payload["threadId"] = thread_id

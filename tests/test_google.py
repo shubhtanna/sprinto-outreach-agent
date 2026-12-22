@@ -51,7 +51,8 @@ def test_send_builds_a_threaded_mail_to_the_fixed_address(monkeypatch):
     body = g.calls[0][2]["json"]
     m = message_from_bytes(base64.urlsafe_b64decode(body["raw"]))
     assert m["To"] == RECIPIENT and m["In-Reply-To"] == "<p@m>" and body["threadId"] == "t1" and s.rfc_id == "<a1@g>"
-    assert "Hi Priya" in m.get_payload(decode=True).decode()
+    plain, rich = m.get_payload()
+    assert "Hi Priya" in plain.get_payload(decode=True).decode() and "<p>Hi Priya" in rich.get_payload(decode=True).decode()
 
 
 def test_timeout_looks_in_sent_before_deciding(monkeypatch):

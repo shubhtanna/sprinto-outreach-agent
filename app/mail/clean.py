@@ -17,6 +17,18 @@ ZERO_WIDTH = re.compile("[\u200b-\u200f\u2060\ufeff\u00ad]")
 AUTO_SUBJECT = re.compile(r"^\s*(?:auto(?:matic)?[ -]?reply|out of (?:the )?office|autoreply|away from)\b", re.I)
 
 
+def unwrap(lines: list[str]) -> list[str]:
+    """Mail programs break long lines at about 72 characters. Put sentences back together, so nothing is judged by half."""
+    out: list[str] = []
+    for ln in lines:
+        prev = out[-1] if out else ""
+        if ln.strip() and len(prev.rstrip()) >= 50 and not re.match(r"\s*(?:[-*\u2022]|\d+[.)])\s", ln):
+            out[-1] = prev.rstrip() + " " + ln.strip()
+        else:
+            out.append(ln)
+    return out
+
+
 def clean_body(m: Inbound) -> str:
     body = m.text if m.text.strip() else html_to_text(m.html)[1] if m.html else ""
     lines = ZERO_WIDTH.sub("", body.replace("\r\n", "\n").replace("\r", "\n")).split("\n")
@@ -36,7 +48,7 @@ def clean_body(m: Inbound) -> str:
             if len([x for x in kept[i + 1:] if x.strip()]) <= 6:
                 kept = kept[:i]
             break
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()[:8000]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(unwrap(kept))).strip()[:8000]
 
 
 def is_auto(m: Inbound) -> bool:

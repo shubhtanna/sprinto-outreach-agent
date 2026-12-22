@@ -316,6 +316,8 @@ def _handle_once(tid: str) -> bool:
         kind, n = S.parse_choice(x.text, x.offered)
         if kind == "pick":                             # they named an offered time: code can be sure even if the model isn't
             r = C.Reading("interested", "pick_time", f"Names offered time {n}.", x.text.strip()[:120], 0.9, [], r.flags, source="rule")
+    if "prompt_injection" in r.flags:
+        x.text = C.strip_injection(x.text) or "(instructions removed)"   # orders to the agent never reach the booking code either
     with session() as s:
         m = s.get(Message, x.last.id)
         m.label, m.sub_intent, m.reason, m.evidence_quote = r.label, r.sub, r.reason, r.quote
