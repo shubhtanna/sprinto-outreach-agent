@@ -319,7 +319,9 @@ def rule(rid: int, b: ValueIn):
 @app.get("/api/evals")
 def evals():
     p = ROOT / "evals" / "latest.json"
-    return json.loads(p.read_text()) if p.exists() else {"summary": None, "cases": []}
+    two = ROOT / "evals" / "two_inbox.json"
+    out = json.loads(p.read_text()) if p.exists() else {"summary": None, "cases": []}
+    return out | {"two_inbox": json.loads(two.read_text()) if two.exists() else None}
 
 
 @app.get("/api/tools")
