@@ -21,8 +21,8 @@ This is the real app with a simulated web, mailbox and prospects. The page says 
    secret in `.env`, then run `python -m app.google_login` on your computer and copy the printed `GOOGLE_REFRESH_TOKEN`.
    While the consent screen is in *Testing*, the token stops working after 7 days.
 4. **Hunter:** set `HUNTER_API_KEY`.
-5. **Deploy:** on Render, choose *New > Blueprint*, pick this repository and fill in the values. Any host that runs a Dockerfile works.
-   Use a plan that doesn't sleep.
+5. **Deploy:** on Railway, *New Project > Deploy from GitHub repo*, add a PostgreSQL database, set `DATABASE_URL` to
+   `${{Postgres.DATABASE_URL}}` and add the other values under *Variables*. Render works too (*New > Blueprint*); use a plan that doesn't sleep.
 6. Open `/healthz`: it should say mail `ready` and llm `ready`.
 
 ## How it works

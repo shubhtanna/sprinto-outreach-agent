@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -25,6 +26,7 @@ from app.learning import memory
 from app.mail.provider import provider
 from app.timeutil import fmt_ist, to_ist
 
+HOSTED = bool(os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RENDER"))
 STATIC = Path(__file__).parent / "static"
 
 
@@ -117,7 +119,9 @@ def snapshot() -> dict:
                           "source": d.source, "claims": [k for k in d.claims if k.get("quote")], "learned_from": len(d.learned_from or [])} if d else None})
         return {
             "student": settings.student_name, "sender": settings.sender_email or "(Gmail not connected)", "recipient": RECIPIENT,
-            "setup": [m for m in ("PRACTICE MODE: websites, mailbox and prospects are simulated" if provider().name == "fake" else None, provider().ready(), None if llm.enabled() else "AI model not connected: templates and keyword rules are in use") if m],
+            "setup": [m for m in ("PRACTICE MODE: websites, mailbox and prospects are simulated" if provider().name == "fake" else None, provider().ready(), None if llm.enabled() else "AI model not connected: templates and keyword rules are in use",
+                                  None if settings.hunter_api_key else "Hunter is not connected: contacts come only from company websites and search",
+                                  "No DATABASE_URL: data will be lost at the next deploy" if HOSTED and settings.database_url.startswith("sqlite") else None) if m],
             "paused": bool(get_setting("paused", False)), "running": pipeline.is_running(),
             "run": {"status": run.status, "stats": run.stats, "error": run.error} if run else None,
             "counters": counters, "companies": companies,
