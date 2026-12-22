@@ -65,6 +65,7 @@ class Want:
     clock: time | None = None                 # a time with no day
     part: str | None = None                   # morning | afternoon | evening
     zone_named: bool = False
+    avoid: tuple = ()                         # start times they have already turned down
     not_day: date | None = None               # "move it to another day": never the day they already have
 
     @property
@@ -97,11 +98,17 @@ def choose(busy: Busy, want: Want | None = None, n: int = 3, now: datetime | Non
         far = want.day or (want.days[1] if want.days else to_ist(want.exact).date())
         horizon = min(60, max(horizon, (far - to_ist(now).date()).days + 5))
     pool = valid_slots(busy, now, horizon)
+    if want and want.avoid:
+        gone = {as_utc(a) for a in want.avoid}
+        fresh = [s for s in pool if s not in gone]
+        if len({to_ist(s).date() for s in fresh}) < 2:       # nearly full: look further ahead instead of repeating ourselves
+            fresh = [s for s in valid_slots(busy, now, horizon + 14) if s not in gone]
+        pool = fresh
     if want and want.not_day:
         pool = [s for s in pool if to_ist(s).date() != want.not_day]
     if want and not want.empty:
         near = [s for s in pool if fits(s, want)]
-        if near and (want.day or want.days or want.part) and not want.exact:
+        if near and (want.day or want.days or want.part) and not want.exact:   # noqa: SIM102
             pool_first = near
         else:
             pool_first = []
@@ -213,6 +220,12 @@ def parse_want(text: str, now: datetime | None = None) -> Want:
         if re.search(rx, low):
             w.part = p
             break
+    soon = re.search(r"\bin (?:the next )?(\d{1,3}|an?|half an) ?(min(?:ute)?s?|hours?|hrs?)\b", low)
+    if soon and not re.search(r"\b(?:reply|respond|get back|free up)\b", low):
+        k = 1 if soon.group(1).startswith("a") else 0.5 if soon.group(1).startswith("half") else int(soon.group(1))
+        w.exact = as_utc(now) + timedelta(minutes=k * (60 if soon.group(2).startswith("h") else 1))
+        w.day = to_ist(w.exact).date()
+        return w
     c = CLOCK_RE.search(t)
     clock = None
     if c:

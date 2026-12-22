@@ -87,8 +87,13 @@ def classify(exc: BaseException) -> str:
     return "transient"
 
 
+QUOTA = re.compile(r"quota exceeded|ratelimitexceeded|rate limit|user-rate|too many (?:requests|concurrent)|resource_exhausted", re.I)
+
+
 def classify_status(code: int, body: str = "") -> str:
     b = (body or "").lower()
+    if code in (403, 429) and QUOTA.search(b) and "daily" not in b:
+        return "transient"                             # Google says "slow down" with a 403: wait, don't give up
     if code in (401, 403) or "invalid_grant" in b or "revoked" in b or "insufficient" in b:
         return "permanent"
     if code == 404:
@@ -189,10 +194,11 @@ def call_tool(tool: str, fn: Callable[[], Any], *, context: dict | None = None,
                 eid = escalate(f"{tool}_permanent", f"{tool} failed permanently: {msg}",
                                thread_id=thread_id, company_id=company_id)
                 return ToolResult(False, "aborted", None, attempt, attempt - 1, msg, kind, eid)
-            allowed = pol.retries_item if kind == "item" else pol.retries_transient
+            allowed = pol.retries_item if kind == "item" else max(3, pol.retries_transient) if QUOTA.search(msg) else pol.retries_transient
             if attempt <= allowed:
                 _log(tool, attempt, "retry", kind, msg, ctx)
-                SLEEP(pol.backoff_s * attempt)
+                # a per-minute limit needs a real pause; other hiccups only a moment
+                SLEEP((8, 20, 35)[min(attempt - 1, 2)] if QUOTA.search(msg) else pol.backoff_s * attempt)
                 continue
             # retries exhausted
             if pol.on_exhausted == "skip":

@@ -16,7 +16,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 
 from app.agent import classifier as C
 from app.agent import writer as W
@@ -25,7 +25,7 @@ from app.booking import slots as S
 from app.config import settings
 from app.contacts.finder import ROLE_PRIORITIES
 from app.crm.crm import update_crm
-from app.db import Company, Contact, Draft, Message, Outbox, Thread, get_setting, session
+from app.db import Company, Contact, Draft, Message, Outbox, SlotOffer, Thread, get_setting, session
 from app.drafting import drafter
 from app.drafting import validators as V
 from app.events import emit, escalate
@@ -37,12 +37,12 @@ from app.timeutil import IST, as_utc, fmt_ist, to_ist, utcnow
 from app.tools import call_tool
 
 BACKGROUND = True                                   # tests set this to False to run the second opinion inline
-_pool = ThreadPoolExecutor(max_workers=4)
+_pool = ThreadPoolExecutor(max_workers=12)
 _locks: dict[str, threading.Lock] = {}
 _ingest_lock = threading.Lock()
 LEASE = timedelta(seconds=150)
 NO_SLOTS_WITH = {"email_source", "no_budget", "wrong_person", "security_docs", "needs_internal_check", "low_content", "injection_only"}
-OBJECTIONS = {"has_tool", "no_budget", "sceptical"}
+OBJECTIONS = {"has_tool", "no_budget"}
 
 
 def _bg(fn, *a) -> None:
@@ -56,6 +56,10 @@ def _bg(fn, *a) -> None:
 
 class SendRefused(Exception):
     pass
+
+
+class SendLater(Exception):
+    """Nothing went out because of a temporary problem. The same reply is tried again; the outbox still prevents doubles."""
 
 
 def full_text(d: Draft, contact: Contact | None) -> str:
@@ -124,11 +128,12 @@ def poll(deep: bool = False) -> int:
     """Read new mail and answer it. Returns how many new messages were stored."""
     with session() as s:
         open_ids = [g for (g,) in s.execute(select(Thread.gmail_thread_id).where(Thread.gmail_thread_id.is_not(None))).all()]
+        first = s.scalar(select(func.min(Thread.created_at)))
         known = {k for (k,) in s.execute(select(Message.provider_message_id).where(Message.provider_message_id.is_not(None))).all()}
     if not open_ids:
         return 0
     known |= set(get_setting("ignored_mail", []))
-    res = call_tool("read_inbox", lambda: provider().poll(known, open_ids, deep))
+    res = call_tool("read_inbox", lambda: provider().poll(known, open_ids, deep, as_utc(first)))
     if not res.ok:
         return 0
     n = 0
@@ -150,7 +155,9 @@ def _match(m: Inbound) -> tuple[str | None, str]:
             x = s.scalar(select(Message).where(Message.rfc_message_id.in_(m.refs)))
             if x:
                 return x.thread_id, "message id"
-        rows = s.execute(select(Thread.id, Company.name, Thread.subject).join(Company, Company.id == Thread.company_id)).all()
+        rows = s.execute(select(Thread.id, Company.name, Thread.subject, Thread.created_at).join(Company, Company.id == Thread.company_id)).all()
+    # a mail older than the conversation can't be a reply to it (e.g. left over from a rehearsal with the same company)
+    rows = [(i, n, sub) for i, n, sub, made in rows if not m.at or as_utc(m.at) >= as_utc(made) - timedelta(minutes=1)]
     subj = re.sub(r"^\s*(?:(?:re|fwd?|aw)\s*:\s*)+", "", m.subject or "", flags=re.I).strip().lower()
     hit = [i for i, _, sub in rows if subj and sub.strip().lower() == subj]
     if len(hit) == 1:
@@ -204,8 +211,12 @@ def process_pending() -> None:
     with session() as s:
         ids = list(dict.fromkeys(i for (i,) in s.execute(select(Message.thread_id).where(
             Message.direction == "in", Message.processed.is_(False)).order_by(Message.id)).all()))
-    if BACKGROUND and len(ids) > 1:
-        list(_pool.map(handle, ids))                   # several prospects answer at once: don't make them queue
+    if BACKGROUND:
+        # Hand over and go straight back to reading mail: one slow answer must not delay anyone else. The per-thread lock
+        # and lease keep each conversation in order; anything that slips in between is picked up on the next pass.
+        for i in ids:
+            if not _locks.setdefault(i, threading.Lock()).locked():
+                _pool.submit(handle, i)
     else:
         for i in ids:
             handle(i)
@@ -401,6 +412,10 @@ def act(x: Ctx, r: C.Reading) -> None:
         escalate("turn_limit", f"{name}: {settings.max_agent_replies} replies without a booking, over to a person", thread_id=x.tid, company_id=x.cid)
         return _state(x, "needs_human")
 
+    if r.sub == "personal_hardship":
+        _reply(x, W.template("sorry"), "sorry")
+        escalate("personal_hardship", f"{name}: the contact is going through something difficult; no more automatic emails", thread_id=x.tid, company_id=x.cid)
+        return _state(x, "needs_human")
     if r.label == "ambiguous" and r.sub != "injection_only":
         # Not force-classified: a person decides what happens next. The prospect still gets one short, no-pressure line,
         # because silence after a real reply feels rude. It asks nothing and offers no times.
@@ -436,16 +451,31 @@ def _converse(x: Ctx, r: C.Reading) -> None:
             escalate("referral", f"{name} pointed to {ref['name']} {ref.get('title') or ''} {ref.get('email') or ''}".strip(), thread_id=x.tid, company_id=x.cid)
         _reply(x, W.template("wrong_person", **ctx), "referral")
         return _state(x, "needs_human" if ref else "conversing")
+    # "Do you cover HIPAA, and can we do Monday 4pm?": answer AND deal with the time they proposed, in one email
+    want = S.parse_want(x.text) if not x.meeting and r.sub not in NO_SLOTS_WITH else S.Want()
+    if want.exact and S.problem(want.exact, []) is None:
+        body, answered = W.answer(r.sub, ctx=ctx, with_slots=True)
+        res = B.book(x.tid, want.exact)
+        if res.ok:
+            if not answered:
+                escalate("unanswered_question", f"{name} asked something the approved facts don't cover: \"{x.text[:140]}\"", thread_id=x.tid, company_id=x.cid)
+            done = W.template("confirm", when=fmt_ist(res.start), company=name, link=f"\n\nJoin here: {res.link}" if res.link else "")
+            _reply(x, body + "\n\n" + done, "confirmation")
+            return _state(x, "booked")
     slots = False
-    if not x.meeting and r.sub not in NO_SLOTS_WITH and (x.n.get("replies", 0) >= 1 or r.sub == "pricing" or "interested" in r.others):
+    if not x.meeting and (want.exact or r.sub not in NO_SLOTS_WITH) and (want.exact or x.n.get("replies", 0) >= 1 or r.sub == "pricing" or "interested" in r.others):
         try:
-            slots = bool(B.offer(x.tid, x.cid))
+            slots = bool(B.offer(x.tid, x.cid, want))
         except B.CalendarDown:
             slots = False
     body, answered = W.answer(r.sub, ctx=ctx, with_slots=slots or bool(x.meeting))
     if not answered:
         escalate("unanswered_question", f"{name} asked something the approved facts don't cover: \"{x.text[:140]}\"", thread_id=x.tid, company_id=x.cid)
-    _reply(x, body, "answer", slots="If it's easier to talk it through, here are some 30-minute times:" if slots else None)
+    lead = "If it's easier to talk it through, here are some 30-minute times:"
+    if want.exact:
+        why = S.problem(want.exact, []) or "taken"
+        lead = f"{WHY[why]} Here are the closest times that work:"
+    _reply(x, body, "answer", slots=lead if slots else None)
     update_crm(x.cid, "Replied", r.reason, thread_id=x.tid)
     _state(x, "booked" if x.meeting else "slots_offered" if slots else "conversing",
            nudge="slot_nudge" if slots else None if x.meeting else "follow_up")
@@ -476,8 +506,12 @@ def _offer(x: Ctx, lead: str, want: S.Want | None = None, state: str = "slots_of
 def _schedule_call(x: Ctx, r: C.Reading) -> None:
     """DP7 Scheduling-branch: picks one | proposes another | unclear | wants a call with no time yet."""
     kind, val = S.parse_choice(x.text, x.offered)
+    if kind == "unclear" and r.slot in dict(x.offered) and r.confidence >= 0.75:
+        kind, val = "pick", r.slot                     # words our rules don't know; the number must still be a real offer
     if kind == "pick":
         return _book(x, dict(x.offered)[val])
+    if isinstance(val, S.Want):
+        val.avoid = _turned_down(x)
     if kind == "counter":
         if val.exact:
             why = S.problem(val.exact, [])
@@ -496,6 +530,12 @@ def _schedule_call(x: Ctx, r: C.Reading) -> None:
         _reply(x, lead, "clarify", slots="", numbers=[(n, s) for n, s in x.offered if not only or s in only])
         return _state(x, "slots_offered", nudge="slot_nudge")
     return _offer(x, W.template("wants_call"))
+
+
+def _turned_down(x: Ctx) -> tuple:
+    """Every time already offered in this conversation: they have seen those and asked for something else."""
+    with session() as s:
+        return tuple(as_utc(a) for (a,) in s.execute(select(SlotOffer.start).where(SlotOffer.thread_id == x.tid)).all())
 
 
 def _book(x: Ctx, start: datetime) -> None:
@@ -548,6 +588,7 @@ def _booked_change(x: Ctx, r: C.Reading) -> None:
     if r.sub == "wants_call" and kind == "unclear":
         return _silent(x, "the call is already booked and nothing was asked")
     want = val if isinstance(val, S.Want) else S.Want()
+    want.avoid = (*_turned_down(x), as_utc(x.meeting.start))
     if re.search(r"\b(?:another|different|other|some other) day\b", x.text, re.I):
         want.not_day = to_ist(x.meeting.start).date()
     return _offer(x, W.template("none_work"), want, "booked")
@@ -569,6 +610,8 @@ def _reply(x: Ctx, body: str, kind: str, *, slots: str | None = None, step: str 
     name = x.company.name
     if not res.ok:
         emit("send_failed", f"Reply to {name} not sent: {res.status}", thread_id=x.tid, company_id=x.cid)
+        if res.temporary and x.new:
+            raise SendLater(f"{res.status}: {res.error}")   # the reply stays unread, so the next pass tries again
         if res.status in ("skipped", "in_progress"):
             escalate("send_failed", f"Could not send the reply to {name}: {res.error}", thread_id=x.tid, company_id=x.cid, suggestion=text)
         return res

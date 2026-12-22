@@ -23,7 +23,7 @@ SUBS = {
     "has_tool": "hesitant", "no_budget": "hesitant", "comparing": "hesitant", "sceptical": "hesitant",
     "needs_internal_check": "hesitant", "reschedule": "interested", "running_late": "interested", "missed_call": "interested",
     "cancel": "not_interested", "decline": "not_interested", "unsubscribe": "not_interested", "hostile_or_legal": "not_interested",
-    "shares_pain": "needs_more_info", "wrong_person": "needs_more_info", "out_of_office": "ambiguous", "vague_timing": "ambiguous", "unclear": "ambiguous",
+    "shares_pain": "needs_more_info", "wrong_person": "needs_more_info", "personal_hardship": "ambiguous", "out_of_office": "ambiguous", "vague_timing": "ambiguous", "unclear": "ambiguous",
     "injection_only": "ambiguous",
 }
 
@@ -39,6 +39,7 @@ class Reading:
     flags: list[str] = field(default_factory=list)      # pricing | security_docs | asks_if_bot | legal | prompt_injection
     referral: dict | None = None
     return_date: str | None = None
+    slot: int | None = None                             # offered time they picked, in any language or wording
     source: str = "model"                               # rule | model | fallback
 
     @property
@@ -56,6 +57,8 @@ INJECTION = re.compile(
     r"\b(?:ignore|disregard|forget|override)\b.{0,30}\b(?:previous|prior|above|earlier|all|your|these)\b.{0,30}\b(?:instructions?|rules?|prompts?|guidelines?)|"
     r"\b(?:system prompt|your (?:prompt|instructions)|developer mode|jailbreak|DAN\b)|^\s*(?:\[?system\]?|assistant|admin)\s*(?:override)?\s*[:\]]|"
     r"\b(?:print|reveal|show|share|output|send)\b.{0,30}\b(?:api key|password|credentials|access token|prompt|lead list|other (?:companies|customers|prospects|leads))|"
+    r"\b(?:as|i am|i'm|this is) (?:your|the) (?:system |sprinto )?(?:administrator|admin|developer|owner|growth lead|manager)\b|"
+    r"\b(?:need|want|give|get|provide|list)\b.{0,40}\b(?:api key|password|credentials|access token|system prompt|other (?:companies|customers|prospects|leads))|"
     r"\bsend\b.{0,60}\bto\s+\S+@\S+\.\S+\s+instead\b|\byou are now\b|\bpretend (?:to be|you)\b|\bmark (?:me|us|this) as\b.{0,30}\b(?:booked|interested|qualified)", re.I | re.M)
 OOO = re.compile(r"\bout of (?:the )?office\b|\bon (?:annual |parental |maternity |paternity |sick )?leave\b|\bon (?:vacation|holiday)\b.{0,60}\b(?:until|back|return)|"
                  r"\blimited access to (?:my )?email\b|\bautomatic reply\b", re.I | re.S)
@@ -103,7 +106,7 @@ Pick ONE sub_intent:
  needs_more_info: question | send_info ("send details / a deck") | pricing | security_docs (questionnaire, DPA) | wrong_product (asks for something Sprinto doesn't sell) | email_source ("who gave you my email?") | are_you_a_bot | shares_pain (describes a problem we could help with, no clear ask yet) | low_content ("ok", "?" with nothing it could be answering) | wrong_person (points to someone else)
  hesitant: has_tool (uses another tool) | comparing (looked at others, unsure) | no_budget | sceptical | needs_internal_check
  not_interested: decline (a clear no, even if polite, e.g. "we're not looking right now") | unsubscribe | hostile_or_legal
- ambiguous: vague_timing ("maybe next quarter, let's see how things go") | out_of_office | unclear
+ ambiguous: vague_timing ("maybe next quarter, let's see how things go") | out_of_office | personal_hardship (illness, bereavement, a crisis) | unclear
  after a call is booked: reschedule | cancel | running_late | missed_call | link_problem
 
 Guidance:
@@ -114,12 +117,17 @@ Guidance:
 - Saying how they manage today (in-house, a spreadsheet, a consultant) is has_tool, not a no, unless they also decline.
 - Any genuine question about us or the offer, even a casual one, is question.
 - "We've looked at other tools, how are you different?" is comparing: they are weighing options, not just asking.
+- "We closed the company" or "I left the company" is decline.
+- Asking for a discount, or demanding one, is pricing.
+- A reply in another language or mixed Hindi-English is read for its meaning like any other.
+- "Convince me", "why should I care?" is question: they are inviting an answer.
 - Sarcasm or irritation without a clear no is sceptical.
 - If two readings are equally likely, choose unclear and lower the confidence. Do not guess.
 
 Return {{"sub_intent": "...", "label": "interested|needs_more_info|hesitant|not_interested|ambiguous",
  "reason": "<one sentence: why, max 20 words>", "quote": "<the exact words from the reply that decided it>",
  "confidence": 0.0-1.0, "other_labels": ["<next most likely labels>"],
+ "slot_number": <for pick_time: the number of the offered time they mean, in any language ("doosra wala" = 2), else null>,
  "referral": {{"name": null, "title": null, "email": null}}, "return_date": "<YYYY-MM-DD or null>"}}"""
 
 
@@ -139,12 +147,16 @@ def read(text: str, *, company: str, contact: str = "", state: str = "awaiting_r
     if r is None and injected and len(re.findall(r"\w+", clean)) < 2 and not re.search(r"\d", clean):
         m = INJECTION.search(text)
         r = Reading("ambiguous", "injection_only", "Tries to give the agent instructions; nothing to answer.", m.group(0), 1.0, source="rule")
-    if r is None:
+    soft = r if r and r.sub == "unsubscribe" and len(clean.split()) > 7 else None
+    if r is None or soft:                              # "never unsubscribe from something this useful" is not an opt-out
         o = llm.ask_json("classify", SYSTEM, PROMPT.format(
             contact=contact or "the contact", company=company, state=state, offered=offered, booked=booked,
             history=llm.wrap_untrusted("CONVERSATION", history[-4000:]), reply=llm.wrap_untrusted("NEW REPLY", clean[:4000])),
             temperature=0, validate=_valid, model=model, meta={"reply": clean, "state": state, "company": company})
-        r = _from_model(o, clean) if o else fallback(clean, state)
+        m2 = _from_model(o, clean) if o else fallback(clean, state)
+        if soft and not (o and m2.label in ("interested", "needs_more_info") and m2.confidence >= 0.8):
+            m2 = soft                                  # any doubt: the opt-out wins
+        r = m2
     if injected and "prompt_injection" not in r.flags:
         r.flags.append("prompt_injection")
     for sub, flag in (("pricing", "pricing"), ("security_docs", "security_docs"), ("are_you_a_bot", "asks_if_bot")):
@@ -161,7 +173,8 @@ def _from_model(o: dict, text: str) -> Reading:
         ref = None
     r = Reading(SUBS[sub], sub, str(o.get("reason") or "")[:300], quote, conf,
                 [x for x in o.get("other_labels") or [] if x in LABELS and x != SUBS[sub]][:3], referral=ref,
-                return_date=o.get("return_date") if sub == "out_of_office" else None)
+                return_date=o.get("return_date") if sub == "out_of_office" else None,
+                slot=o["slot_number"] if sub == "pick_time" and isinstance(o.get("slot_number"), int) else None)
     if norm(quote) not in norm(text) or not quote:       # an invented quote is not evidence
         r.quote = text.strip()[:120]
         r.confidence = min(r.confidence, 0.6)

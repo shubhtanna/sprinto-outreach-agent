@@ -66,6 +66,7 @@ TEMPLATES = {
     "late": "No problem, thanks for the heads-up. See you when you join.",
     "missed": "No worries. Here are some new times:",
     "link": "Here is the link again: {link_raw}\n\nThe call is on {when}.",
+    "sorry": "I'm very sorry to hear that. Please don't give this another thought. I won't write again unless you do.",
     "gentle": "No rush at all, I'll leave it with you. If a customer asks for SOC 2 or ISO 27001 before then, just reply here and "
               "we'll pick it up from there.",
     "nudge": "Are you still up for a 30-minute call? Here are fresh times:",
@@ -110,13 +111,15 @@ def template(kind: str, **kw) -> str:
     class Safe(dict):
         def __missing__(self, k):
             return ""
-    return TEMPLATES[kind].format_map(Safe(kw)).strip()
+    text = TEMPLATES[kind].format_map(Safe(kw)).strip()
+    co = kw.get("company") or ""
+    return text.replace(f"{co}'s", f"{co}'") if co.endswith("s") else text
 
 
 def answer(sub: str, *, ctx: dict, with_slots: bool) -> tuple[str, bool]:
     """Returns (body, answered)."""
     fallback = template(sub, **ctx)
-    if not with_slots and "?" not in fallback and sub not in ("email_source", "injection_only"):   # no pitch to someone who is wary
+    if not with_slots and "?" not in fallback and sub not in ("email_source", "injection_only", "security_docs"):   # no pitch to someone who is wary
         fallback += "\n\n" + ASK
     if sub not in MODEL_SUBS:
         return fallback, True
@@ -124,7 +127,8 @@ def answer(sub: str, *, ctx: dict, with_slots: bool) -> tuple[str, bool]:
                            label=ctx["label"], sub=sub, reason=ctx.get("reason", ""), goal=GOALS[sub], facts=V.facts_text(),
                            why_fit=ctx.get("why_fit") or "not much", history=llm.wrap_untrusted("CONVERSATION", ctx.get("history", "")[-5000:]),
                            reply=llm.wrap_untrusted("THEIR NEW REPLY", ctx["reply"][:4000]),
-                           ask_rule=("Do NOT ask for a call: meeting times are added under your text by the system. Ask no question."
+                           ask_rule=("Do NOT ask for a call: meeting times are handled under your text by the system. Ask no question and say "
+                                     "nothing about times, dates or availability."
                                      if with_slots else "End with exactly one light question or a soft ask for a 30-minute call."))
     corpus = "\n".join([ctx.get("history", ""), ctx["reply"], ctx.get("why_fit") or ""])
     problems: list[str] = []

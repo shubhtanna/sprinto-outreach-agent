@@ -101,12 +101,14 @@ class GmailProvider:
         raise_for(r)
         return parse_gmail(r.json())
 
-    def poll(self, known: set[str], thread_ids: list[str], deep: bool = False) -> list[Inbound]:
+    def poll(self, known: set[str], thread_ids: list[str], deep: bool = False, since: datetime | None = None) -> list[Inbound]:
         """New inbound mail for us. The quick check reads only mail from the prospect inbox's domain (one cheap list
         call); the deep check also looks inside our own threads, for bounces and replies from other addresses.
         No other mail in the account is ever opened."""
         ids: list[str] = []
-        q = f"from:{RECIPIENT.split('@')[1]} newer_than:2d in:anywhere"
+        domain = RECIPIENT.split("@")[1]
+        who = RECIPIENT if domain in ("gmail.com", "outlook.com", "yahoo.com") else domain
+        q = f"from:{who} in:anywhere " + (f"after:{int(since.timestamp()) - 60}" if since else "newer_than:2d")
         r = G.request("GET", f"{API}/messages", params={"q": q, "maxResults": 50})
         raise_for(r)
         ids += [m["id"] for m in r.json().get("messages", [])]
@@ -184,7 +186,7 @@ class FakeProvider:
             self.inbox.append(m)
             return m
 
-    def poll(self, known: set[str], thread_ids: list[str], deep: bool = False) -> list[Inbound]:
+    def poll(self, known: set[str], thread_ids: list[str], deep: bool = False, since: datetime | None = None) -> list[Inbound]:
         return [m for m in self.inbox if m.provider_id not in known]
 
 

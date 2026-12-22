@@ -19,6 +19,7 @@ class Delivery:
     status: str                      # sent | already_sent | in_progress | paused | skipped | aborted | unknown
     sent: Sent | None = None
     error: str | None = None
+    temporary: bool = False          # nothing was sent and trying again later makes sense
 
     @property
     def ok(self) -> bool:
@@ -64,7 +65,7 @@ def deliver(step_key: str, kind: str, subject: str, body: str, *, thread_id: str
             row.sent_at = utcnow()
         else:
             row.status = {"skipped": "skipped", "unknown": "send_unknown"}.get(res.status, "failed")
-    return Delivery("sent" if res.ok else res.status, res.value, res.error)
+    return Delivery("sent" if res.ok else res.status, res.value, res.error, temporary=res.error_type == "transient")
 
 
 def _utc(dt):

@@ -55,7 +55,8 @@ class World:
         before = len(self.mail.sent)
         self.mail.receive(text, self.thread(name).gmail_thread_id, subject=f"Re: {name} and SOC 2", **kw)
         E.poll()
-        new = self.mail.sent[before:]
+        gid = self.thread(name).gmail_thread_id       # a delayed answer to someone else may go out in the same pass
+        new = [m for m in self.mail.sent[before:] if m["thread_id"] == gid]
         assert len(new) <= 1, f"{len(new)} emails for one reply"
         return new[0]["body"] if new else None
 
