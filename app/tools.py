@@ -51,6 +51,24 @@ class ItemError(ToolError):
         super().__init__(message, kind="item", status_code=status_code)
 
 
+class UnknownResult(ToolError):
+    """The call may or may not have happened (e.g. a send that timed out). Never retried blindly."""
+    def __init__(self, message: str):
+        super().__init__(message, kind="unknown")
+
+
+# Fault injection for evals: {"check_calendar": [TimeoutError(), None, ...]}; one entry is consumed per attempt.
+FAULTS: dict[str, list[BaseException | None]] = {}
+
+
+def _maybe_fault(tool: str) -> None:
+    q = FAULTS.get(tool)
+    if q:
+        exc = q.pop(0)
+        if exc is not None:
+            raise exc
+
+
 _SECRET = re.compile(r"(key=|token=|Bearer\s+|refresh_token\"?:\s*\"?|client_secret=)[A-Za-z0-9._\-/+=]+", re.I)
 
 
@@ -137,19 +155,33 @@ def _log(tool: str, attempt: int, status: str, err_type: str | None, err: str | 
 
 
 def call_tool(tool: str, fn: Callable[[], Any], *, context: dict | None = None,
-              thread_id: str | None = None, company_id: int | None = None) -> ToolResult:
+              thread_id: str | None = None, company_id: int | None = None,
+              post_commit: bool = False) -> ToolResult:
+    """post_commit: this call follows a step that cannot be undone (a booked meeting). A failure escalates to a
+    human at once, in the same cycle, with no retry first."""
     pol = POLICIES.get(tool, Policy())
     ctx = dict(context or {})
     attempt = 0
     while True:
         attempt += 1
         try:
+            _maybe_fault(tool)
             val = fn()
             _log(tool, attempt, "ok", None, None, ctx)
             return ToolResult(True, "ok", val, attempt, attempt - 1)
         except Exception as exc:  # noqa: BLE001
             kind = classify(exc)
             msg = redact(str(exc))
+            if post_commit:
+                _log(tool, attempt, "escalated", kind, msg, ctx)
+                eid = escalate(f"{tool}_post_commit", f"{tool} failed after an irreversible step: {msg}",
+                               thread_id=thread_id, company_id=company_id)
+                return ToolResult(False, "escalated", None, attempt, attempt - 1, msg, kind, eid)
+            if kind == "unknown":
+                _log(tool, attempt, "unknown", kind, msg, ctx)
+                eid = escalate(f"{tool}_unknown", f"{tool}: result unknown, not repeated: {msg}",
+                               thread_id=thread_id, company_id=company_id)
+                return ToolResult(False, "unknown", None, attempt, attempt - 1, msg, kind, eid)
             if kind == "permanent":
                 _log(tool, attempt, "aborted", kind, msg, ctx)
                 emit("tool_aborted", f"{tool} aborted (permanent error, no retry): {msg}",

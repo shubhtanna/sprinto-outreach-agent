@@ -1,0 +1,289 @@
+"""Slot rules and time parsing. All code, no model: 30 minutes, weekdays, 10:00-18:00 IST, never back to back.
+
+Partitions covered: inside window | starts 09:30 / ends 18:30 | weekend | past / too soon | touching another call |
+within the buffer | held for another prospect | given in another time zone.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from app.config import settings
+from app.constants import BUFFER_MINUTES, CALL_MINUTES, CALL_WINDOW_END, CALL_WINDOW_START
+from app.timeutil import IST, UTC, as_utc, fmt_slot, to_ist, utcnow
+
+Busy = list[tuple[datetime, datetime]]
+DUR = timedelta(minutes=CALL_MINUTES)
+BUF = timedelta(minutes=BUFFER_MINUTES)
+
+
+def problem(start: datetime, busy: Busy, now: datetime | None = None) -> str | None:
+    """Why this start time can't be booked, or None if it can."""
+    now = now or utcnow()
+    start = as_utc(start)
+    s, e = to_ist(start), to_ist(start + DUR)
+    if start < now + timedelta(minutes=settings.min_notice_minutes):
+        return "too_soon"
+    if s.weekday() >= 5:
+        return "weekend"
+    if s.time() < time(*CALL_WINDOW_START) or e.time() > time(*CALL_WINDOW_END) or e.date() != s.date():
+        return "outside_hours"
+    if s.date() > to_ist(now).date() + timedelta(days=60):
+        return "too_far"
+    for b0, b1 in busy:
+        b0, b1 = as_utc(b0), as_utc(b1)
+        if start < b1 and start + DUR > b0:
+            return "taken"
+        if start < b1 + BUF and start + DUR + BUF > b0:
+            return "back_to_back"
+    return None
+
+
+def valid_slots(busy: Busy, now: datetime | None = None, days: int | None = None) -> list[datetime]:
+    now = now or utcnow()
+    d0, out = to_ist(now).date(), []
+    for i in range((days or settings.max_ahead_days) + 1):
+        d = d0 + timedelta(days=i)
+        t = datetime.combine(d, time(*CALL_WINDOW_START), IST)
+        while t.time() <= time(17, 30):
+            if problem(t, busy, now) is None:
+                out.append(as_utc(t))
+            t += timedelta(minutes=30)
+    return out
+
+
+@dataclass
+class Want:
+    """What the prospect asked for, as constraints."""
+    exact: datetime | None = None             # a full date + time, in UTC
+    day: date | None = None                   # IST date
+    days: tuple[date, date] | None = None     # inclusive IST range ("next week")
+    clock: time | None = None                 # a time with no day
+    part: str | None = None                   # morning | afternoon | evening
+    zone_named: bool = False
+
+    @property
+    def empty(self) -> bool:
+        return not (self.exact or self.day or self.days or self.clock or self.part)
+
+
+def fits(start: datetime, w: Want) -> bool:
+    s = to_ist(start)
+    if w.day and s.date() != w.day:
+        return False
+    if w.days and not (w.days[0] <= s.date() <= w.days[1]):
+        return False
+    if w.part == "morning" and s.hour >= 12:
+        return False
+    if w.part == "afternoon" and not (12 <= s.hour < 17):
+        return False
+    if w.part == "evening" and s.hour < 16:
+        return False
+    return True
+
+
+def choose(busy: Busy, want: Want | None = None, n: int = 3, now: datetime | None = None) -> list[datetime]:
+    """Up to n slots that can all be booked, spread over at least 2 days; nearest to what was asked for."""
+    now = now or utcnow()
+    horizon = settings.max_ahead_days
+    if want and (want.day or want.days or want.exact):
+        far = want.day or (want.days[1] if want.days else to_ist(want.exact).date())
+        horizon = min(60, max(horizon, (far - to_ist(now).date()).days + 5))
+    pool = valid_slots(busy, now, horizon)
+    if want and not want.empty:
+        near = [s for s in pool if fits(s, want)]
+        if near and (want.day or want.days or want.part) and not want.exact:
+            pool_first = near
+        else:
+            pool_first = []
+        target = want.exact
+        if target is None and want.clock and pool:
+            pool.sort(key=lambda s: (abs(_mins(to_ist(s).time()) - _mins(want.clock)), s))
+            return _spread(pool, n, by_time=False)
+        if target is None and want.day:
+            target = as_utc(datetime.combine(want.day, want.clock or time(13, 0), IST))
+        if pool_first:
+            got = _spread(pool_first, n)
+            if len(got) < n:
+                rest = [s for s in pool if s not in got and s > max(got)]
+                got += _spread(rest, n - len(got))
+            return sorted(got)
+        if target is not None:
+            pool.sort(key=lambda s: abs((s - target).total_seconds()))
+            return sorted(_spread(pool, n, by_time=False))
+    return _spread(pool, n)
+
+
+def _mins(t: time) -> int:
+    return t.hour * 60 + t.minute
+
+
+def _spread(pool: list[datetime], n: int, by_time: bool = True) -> list[datetime]:
+    """At most 2 per day, at least 2 hours apart on the same day."""
+    picked: list[datetime] = []
+    for gap_h, per_day in ((3, 1), (2, 2), (1, 3)):
+        for s in (sorted(pool) if by_time else pool):
+            if len(picked) >= n:
+                break
+            same = [p for p in picked if to_ist(p).date() == to_ist(s).date()]
+            if s in picked or len(same) >= per_day or any(abs((s - p).total_seconds()) < gap_h * 3600 for p in same):
+                continue
+            # vary the time of day so three offers aren't all at 10:00
+            if by_time and gap_h == 3 and picked and to_ist(s).hour == to_ist(picked[-1]).hour and \
+                    any(to_ist(x).date() == to_ist(s).date() and to_ist(x).hour >= 14 for x in pool) and to_ist(s).hour < 14:
+                continue
+            picked.append(s)
+    return sorted(picked) if by_time else picked
+
+
+def render(starts: list[datetime]) -> str:
+    return "\n".join(f"{i}. {fmt_slot(s, CALL_MINUTES)}" for i, s in enumerate(starts, 1))
+
+
+# --------------------------------------------------------------------------- reading times out of a reply
+
+DAYS = {"monday": 0, "mon": 0, "tuesday": 1, "tue": 1, "tues": 1, "wednesday": 2, "wed": 2, "thursday": 3, "thu": 3,
+        "thur": 3, "thurs": 3, "friday": 4, "fri": 4, "saturday": 5, "sat": 5, "sunday": 6, "sun": 6}
+MONTHS = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1)}
+ZONES = {"ist": "Asia/Kolkata", "india time": "Asia/Kolkata", "est": "America/New_York", "edt": "America/New_York",
+         "et": "America/New_York", "eastern": "America/New_York", "cst": "America/Chicago", "ct": "America/Chicago",
+         "pst": "America/Los_Angeles", "pdt": "America/Los_Angeles", "pt": "America/Los_Angeles", "pacific": "America/Los_Angeles",
+         "gmt": "UTC", "utc": "UTC", "bst": "Europe/London", "uk time": "Europe/London", "london": "Europe/London",
+         "cet": "Europe/Berlin", "cest": "Europe/Berlin", "sgt": "Asia/Singapore", "singapore": "Asia/Singapore",
+         "gst": "Asia/Dubai", "dubai": "Asia/Dubai"}
+DAY_RE = re.compile(r"\b(" + "|".join(sorted(DAYS, key=len, reverse=True)) + r")\b", re.I)
+DATE_RE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s*(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|"
+                     r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?\b", re.I)
+CLOCK_RE = re.compile(r"\b(\d{1,2})[:.](\d{2})\s*(am|pm)?\b|\b(\d{1,2})\s*(am|pm)\b|\b(?:at|around|by)\s+(\d{1,2})\b(?![:.]\d|\s*(?:am|pm|people|min|employees|%))", re.I)
+NEGATED = re.compile(r"\b(?:(?<!why )not|can'?t|cannot|won'?t|isn'?t|doesn'?t work|no good)\b[^.,;!?\n]*", re.I)
+
+
+def parse_want(text: str, now: datetime | None = None) -> Want:
+    now = now or utcnow()
+    today = to_ist(now).date()
+    # "Tuesday doesn't work, Wednesday 3pm?" -> keep Wednesday only
+    t = re.sub(r"\b[A-Za-z]+day\b[^.,;!?\n]{0,20}?(?:doesn'?t|does not|won'?t|isn'?t|is not)\b[^.,;!?\n]*", " ", text)
+    t = NEGATED.sub(" ", t)
+    low = t.lower()
+    w = Want()
+    zone = IST
+    for k, z in ZONES.items():
+        if re.search(rf"\b{re.escape(k)}\b", low):
+            zone, w.zone_named = ZoneInfo(z), True
+            break
+    m = DATE_RE.search(t)
+    if m:
+        dd, mon = (int(m.group(1)), m.group(2)) if m.group(1) else (int(m.group(4)), m.group(3))
+        try:
+            d = date(today.year, MONTHS[mon.lower()[:3]], dd)
+            w.day = d if d >= today - timedelta(days=30) else date(today.year + 1, d.month, d.day)
+        except ValueError:
+            pass
+    elif re.search(r"\bday after tomorrow\b", low):
+        w.day = today + timedelta(days=2)
+    elif re.search(r"\btomorrow\b|\btmrw\b", low):
+        w.day = today + timedelta(days=1)
+    elif re.search(r"\btoday\b|\bright now\b|\bnow\?", low):
+        w.day = today
+    else:
+        dm = DAY_RE.search(t)
+        if dm:
+            delta = (DAYS[dm.group(1).lower()] - today.weekday()) % 7 or 7
+            if re.search(r"\bnext\s+" + dm.group(1), low, re.I) and delta < 7 - today.weekday():
+                delta += 7                            # "next Friday" said on a Tuesday = Friday of next week
+            w.day = today + timedelta(days=delta)
+        elif re.search(r"\bnext week\b", low):
+            mon0 = today + timedelta(days=7 - today.weekday())
+            w.days = (mon0, mon0 + timedelta(days=4))
+        elif re.search(r"\bthis week\b", low):
+            w.days = (today, today + timedelta(days=max(0, 4 - today.weekday())))
+    for p, rx in (("morning", r"\bmorning\b|\bbefore (?:noon|lunch)\b"), ("afternoon", r"\bafternoon\b|\bafter lunch\b"),
+                  ("evening", r"\bevening\b|\blate(?:r)? in the day\b")):
+        if re.search(rx, low):
+            w.part = p
+            break
+    c = CLOCK_RE.search(t)
+    clock = None
+    if c:
+        h = int(c.group(1) or c.group(4) or c.group(6))
+        mi = int(c.group(2) or 0)
+        ap = (c.group(3) or c.group(5) or "").lower()
+        if h <= 23 and mi < 60:
+            if ap == "pm" and h < 12:
+                h += 12
+            elif ap == "am" and h == 12:
+                h = 0
+            elif not ap and 1 <= h <= 6:              # "at 3" for a daytime call means 15:00
+                h += 12
+            clock = time(h, mi)
+    elif re.search(r"\bnoon\b|\bmidday\b", low):
+        clock = time(12, 0)
+    if clock:
+        if w.day:
+            w.exact = as_utc(datetime.combine(w.day, clock, zone))
+            w.day = to_ist(w.exact).date()
+        else:
+            w.clock = clock if zone is IST else datetime.combine(today, clock, zone).astimezone(IST).time()
+    return w
+
+
+ORD = {"first": 1, "1st": 1, "second": 2, "2nd": 2, "third": 3, "3rd": 3}
+
+
+def parse_choice(text: str, offered: list[tuple[int, datetime]], now: datetime | None = None) -> tuple[str, object]:
+    """Match a reply against the offered slots.
+    -> ("pick", n) | ("clarify", [n, ...]) | ("counter", Want) | ("none_work", Want) | ("unclear", None)"""
+    low = text.lower().strip()
+    ns = {n for n, _ in offered}
+    none_work = bool(re.search(r"\bnone (?:of (?:these|those|them) )?work|\b(?:these|those) (?:times )?(?:don'?t|do not) work|"
+                               r"\bneither\b|\bother (?:times?|options?|slots?)\b|\bdifferent (?:times?|day)\b", low))
+    want = parse_want(text, now)
+    if not none_work:
+        nums = {int(x) for x in re.findall(r"\b(?:option|slot|number|no\.?|#)\s*#?(\d)\b", low)}
+        nums |= {v for k, v in ORD.items() if re.search(rf"\b(?:the\s+)?{k}\s+(?:one|slot|option|time)\b|^\W*(?:the\s+)?{k}\b(?!\s+\w+day)", low)}
+        m = re.match(r"^\W*(?:let'?s (?:do|go with)|i'?ll take|yes,?|ok(?:ay)?,?|sure,?|great,?)?\s*#?([1-9])(?![\d:.]|\s*(?:am|pm)\b)(?:\W|$)", low)
+        if m:
+            nums.add(int(m.group(1)))
+        if re.search(r"\blast one\b", low) and offered:
+            nums.add(max(ns))
+        if len(nums) == 1:
+            n = nums.pop()
+            if n not in ns:
+                return "unclear", None
+            start = dict(offered)[n]
+            if want.day and to_ist(start).date() != want.day:
+                return "clarify", sorted(ns)          # "slot two, Wednesday" but slot 2 is Thursday
+            return "pick", n
+        if len(nums) > 1:
+            return "clarify", sorted(nums & ns) or sorted(ns)
+    if want.exact:
+        hit = [n for n, s in offered if as_utc(s) == want.exact]
+        return ("pick", hit[0]) if hit else ("counter", want)
+    if want.day or want.clock or want.part or want.days:
+        hit = [n for n, s in offered if fits(s, want) and (not want.clock or to_ist(s).time() == want.clock)]
+        if none_work:
+            return "none_work", want
+        if len(hit) == 1:
+            return "pick", hit[0]
+        if len(hit) > 1:
+            return "clarify", hit
+        return "counter", want
+    if none_work:
+        return "none_work", want
+    if offered and re.search(r"\b(?:any|either|all) (?:of (?:them|these|those) )?(?:works?|is fine|are fine|is good|time)\b|"
+                             r"\bwhatever (?:works|suits)\b|\byou (?:pick|choose)\b", low):
+        return "pick", min(ns)
+    return "unclear", None
+
+
+def match_requested(want: Want, busy: Busy, now: datetime | None = None) -> tuple[datetime | None, str | None]:
+    """(start, None) if the exact requested time can be booked; otherwise (None, why)."""
+    if not want.exact:
+        return None, "no_exact_time"
+    why = problem(want.exact, busy, now)
+    return (want.exact, None) if why is None else (None, why)
+
+
+__all__ = ["UTC", "problem", "valid_slots", "choose", "render", "parse_want", "parse_choice", "match_requested", "Want"]
