@@ -24,6 +24,7 @@ REASON_CERTIFIED = "already certified"
 REASON_SIZE = "size far outside band"
 REASON_COMPETITOR = "competitor"
 REASON_CUSTOMER = "existing customer"
+REASON_SIGNS = "too few buying signs"
 
 # Reply statuses shown on the Live page and asserted by evals.
 LABELS = ("interested", "needs_more_info", "hesitant", "not_interested", "ambiguous")

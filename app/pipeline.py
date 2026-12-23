@@ -112,7 +112,7 @@ def research_company(company_id: int, home: F.Page | None = None) -> bool:
             _save(company_id, status="error", reason=inv.note, evidence=ev, pages=inv.pages, flags=["needs_human"])
             emit("research_failed", f"{c.name}: {inv.note}; flagged for a human", company_id=company_id)
             return False
-        d = icp.decide(icp.facts_from_evidence(ev, c.stage))
+        d = icp.qualify(ev, c.stage)
         pts, reasons = icp.score(ev, d)
         why, srcs = icp.why_fit(c.name, ev, d)
         ev["sources"], ev["score_reasons"] = srcs, reasons
@@ -260,6 +260,23 @@ def _run(trigger: str, urls: list[str] | None) -> dict:
         _finish(run_id, "failed", stats, f"{type(e).__name__}: {e}")
         emit("run_failed", f"Run failed: {type(e).__name__}: {str(e)[:200]}", trace=traceback.format_exc()[-1500:])
     return {"run_id": run_id, **stats}
+
+
+def recheck() -> int:
+    """After a rule change: judge the companies already found by today's rules, from the evidence already stored. No new reading."""
+    out = []
+    with session() as s:
+        for c in s.scalars(select(Company).where(Company.icp_fit.is_(True))):
+            if not (c.evidence or {}).get("certified"):
+                continue
+            d = icp.qualify(c.evidence, c.stage)
+            c.score = icp.score(c.evidence, d)[0]
+            if not d.shortlisted:
+                c.icp_fit, c.status, c.reason, c.reasoning = False, d.status, d.reason, d.reasoning
+                out.append((c.id, c.name, d.reason))
+    for cid, name, reason in out:
+        emit("dropped", f"Re-checked {name}: {reason}", company_id=cid)
+    return len(out)
 
 
 def _rank() -> None:

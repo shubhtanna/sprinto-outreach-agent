@@ -72,7 +72,7 @@ function fits() {
   const b = $("fits").tBodies[0];
   b.replaceChildren(...(S.companies.length ? S.companies.map(c => h("tr", {class: c.id === company ? "sel" : null, onclick: () => pick(c)},
     h("td", {}, h("button", {}, c.name), c.thread_id ? h("span", {class: "st ok"}, "✓ Email sent") : h("span", {class: "st"}, c.draft ? "Draft ready" : "Writing draft…")),
-    h("td", {title: c.reasoning}, c.one_liner || "", h("div", {class: "chips"}, c.chips.map(x => h("span", {class: "chip"}, x))), h("span", {class: "src"}, c.sources.length ? "Sources: " : "", c.sources.filter(s => link(s.url)).flatMap((s, i) => [i ? ", " : "", h("a", {href: s.url, target: "_blank", rel: "noopener noreferrer", onclick: e => e.stopPropagation()}, s.label)])), h("div", {}, whyBtn(c, "Priority "))),
+    h("td", {title: c.reasoning}, c.one_liner || "", h("div", {class: "chips"}, c.chips.map(x => h("span", {class: "chip"}, x))), h("span", {class: "src"}, c.sources.length ? "Sources: " : "", c.sources.filter(s => link(s.url)).flatMap((s, i) => [i ? ", " : "", h("a", {href: s.url, target: "_blank", rel: "noopener noreferrer", onclick: e => e.stopPropagation()}, s.label)])), h("div", {}, whyBtn(c))),
     h("td", {}, c.contact?.name || "-"), h("td", {}, c.contact?.title || "-"),
     h("td", {}, c.contact?.email ? [c.contact.email, h("br"), h("span", {class: "tag demo"}, "Demo only")] : "-")))
     : [h("tr", {}, h("td", {colspan: 5, class: "empty"}, S.running ? "Researching companies. Fits appear here as they are found." : ex("No companies yet. Click Start process.",
@@ -80,23 +80,23 @@ function fits() {
 }
 function pick(c) { company = c.id; if (c.thread_id) { thread = c.thread_id; pinned = true; } draw(); }
 
-// The score never picks a company: the checks do. This window shows both, with the sentence behind every point.
-const whyBtn = (c, t) => h("button", {class: "whybtn", onclick: e => { e.stopPropagation(); why(c.id); }}, `${t}${Math.round(c.score)}/100`, h("u", {}, "why?"));
+// The checks pick a company; the points only put the picked ones in order. This window shows both, with the sentence behind every point.
+const whyBtn = c => h("button", {class: "whybtn", onclick: e => { e.stopPropagation(); why(c.id); }}, `${c.signs} of 7 buying signs`, h("u", {}, "why?"));
 async function why(id) {
   const r = await fetch(`/api/companies/${id}/why`); if (!r.ok) return toast("This company has not been researched yet");
   const w = await r.json(), box = $("why"), unknown = w.checks.filter(c => c.result === "unknown").length, best = [...w.points].filter(p => !p.got).sort((a, b) => b.max - a.max)[0];
   const n = Math.round(w.score), passed = w.checks.filter(c => c.result === "pass").length;
   box.replaceChildren(
     h("header", {}, h("h2", {id: "why-title"}, w.fit ? `Why ${w.name} was picked` : w.status === "manual_review" ? `Why ${w.name} needs a person` : `Why ${w.name} was not picked`), h("button", {class: "btn small", onclick: () => box.close()}, "Close")),
-    h("p", {class: "lead"}, w.fit ? `It failed none of the six checks, so it fits. Its ${n} points only decide who gets emailed first: number ${w.rank} of ${w.fits}.`
-      : w.status === "manual_review" ? "One check could not be answered, so a person decides." : `It failed a check (${w.reason}). ${n} points cannot bring it back.`),
+    h("p", {class: "lead"}, w.fit ? `It passed the basics and shows ${w.signs} real buying signs. Emailed number ${w.rank} of ${w.fits}.`
+      : w.status === "manual_review" ? "One check could not be answered, so a person decides." : w.reason === "too few buying signs" ? `It matches the basics, but shows only ${w.signs} real buying sign${w.signs === 1 ? "" : "s"}. It needs at least 2.` : `It failed a check: ${w.reason}. Nothing else can make up for that.`),
     h("div", {class: "whygrid"},
       h("section", {}, h("h3", {}, "1. Does it fit?", h("span", {}, `${passed} passed${unknown ? `, ${unknown} not found` : ""}`)), h("ul", {class: "checks"}, w.checks.map(c => h("li", {class: c.result}, h("i", {"aria-hidden": "true"}, {pass: "✓", fail: "✕", unknown: "?"}[c.result]), h("div", {}, h("b", {}, c.name), h("span", {}, c.text)))))),
-      h("section", {}, h("h3", {}, "2. Who first?", h("span", {}, `${n} of ${w.max} points`)), h("p", {class: "hint", style: "margin:0 0 8px"}, "Signs that it needs Sprinto now"),
+      h("section", {}, h("h3", {}, "2. Who first?", h("span", {}, `${n} of ${w.max} points`)), h("p", {class: "hint", style: "margin:0 0 8px"}, `${w.signs} of 7 buying signs found. A sign counts only if a sentence proves it.`),
         h("ul", {class: "points"}, w.points.map(p => h("li", {class: p.got ? "got" : null}, h("div", {}, h("b", {}, p.label), h("span", {}, p.got ? `+${p.got}` : `0 of ${p.max}`)), h("div", {class: "track", style: `width:${p.max * 4}%`}, h("i", {style: `width:${p.got ? 100 : 0}%`})),
           p.got && (p.quote || link(p.url)) ? h("small", {}, p.quote ? `“${p.quote}” ` : "", link(p.url) ? h("a", {href: p.url, target: "_blank", rel: "noopener noreferrer"}, "source") : "") : "")),
           w.minus.map(m => h("li", {class: "minus"}, h("div", {}, h("b", {}, m.label), h("span", {}, `−${m.points}`))))),
-        best && w.fit ? h("p", {class: "hint"}, `The biggest missing sign is “${best.label.toLowerCase()}”, worth ${best.max}. Not found means not found on the pages it read.`) : "")));
+        best && w.fit ? h("p", {class: "hint"}, "The points only set the order. Few companies get near 100, because that needs every sign at once.") : "")));
   box.showModal();
 }
 $("why").onclick = e => { if (e.target === $("why")) $("why").close(); };
@@ -252,8 +252,8 @@ async function other() {
   }
   otherKey = ""; box.replaceChildren(h("p", {class: "empty"}, "Loading…"));
   const j = await (await fetch("/api/" + {"All companies": "companies", Learning: "learning", Evals: "evals"}[my])).json(); if (tab !== my) return;
-  if (my === "All companies") box.replaceChildren(card(`All companies (${j.length})`, grid(["Company", "Result", "Why", "Stage", "Staff", "Priority", "CRM", "Pages read"], j.map(c => [
-    link(c.website) ? h("a", {href: c.website, target: "_blank", rel: "noopener noreferrer"}, c.name) : c.name, h("span", {class: "tag " + (c.fit ? "good" : c.status === "dropped" ? "plain" : "bad")}, c.fit ? "ICP fit" : say(c.status)), c.reason || "", c.stage || "-", c.employees ?? "-", c.pages.length ? whyBtn(c, "") : "-", c.crm,
+  if (my === "All companies") box.replaceChildren(card(`All companies (${j.length})`, grid(["Company", "Result", "Why", "Stage", "Staff", "Buying signs", "CRM", "Pages read"], j.map(c => [
+    link(c.website) ? h("a", {href: c.website, target: "_blank", rel: "noopener noreferrer"}, c.name) : c.name, h("span", {class: "tag " + (c.fit ? "good" : c.status === "dropped" ? "plain" : "bad")}, c.fit ? "ICP fit" : say(c.status)), c.reason || "", c.stage || "-", c.employees ?? "-", c.pages.length ? whyBtn(c) : "-", c.crm,
     h("details", {style: "margin:0"}, h("summary", {}, c.pages.length), c.pages.map(p => h("div", {}, `${p.kind}: ${say(p.status)}${p.note ? " (" + p.note + ")" : ""}`)))]))));
   else if (my === "Learning") box.replaceChildren(card("Style rules (used only after you approve them)", j.rules.length ? grid(["Rule", "Seen in", "Status", ""], j.rules.map(r => [r.text, r.support + " edits", r.status, r.status === "proposed" ? h("div", {class: "row", style: "margin:0"}, ["approved", "rejected"].map(v => h("button", {class: "btn small", onclick: async () => { if (await post("/api/rules/" + r.id, {value: v})) other(); }}, v === "approved" ? "Approve" : "Reject"))) : ""])) : h("p", {class: "empty"}, "A rule is proposed when the same correction appears in two emails.")),
     ...j.pairs.map(p => card(`${p.company}: ${(p.score / 100).toFixed(2)} changed`, h("p", {class: "hint", style: "margin-top:0"}, p.reasons.join(" · ") || "Sent as written"), h("details", {}, h("summary", {}, "Before and after"), h("div", {class: "two"}, h("div", {}, "AI draft", h("pre", {}, p.before)), h("div", {}, "What you sent", h("pre", {}, p.after)))))));

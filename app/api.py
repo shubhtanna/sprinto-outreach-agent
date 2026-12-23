@@ -36,6 +36,7 @@ STATIC = Path(__file__).parent / "static"
 async def lifespan(_app):
     init_db()
     reset_if_asked()
+    pipeline.recheck()
     worker.start()
     yield
     worker.stop()
@@ -88,10 +89,10 @@ def _clock(dt) -> str:
 
 def _chips(c: Company) -> list[str]:
     ev = c.evidence or {}
-    val = lambda k: (ev.get(k) or {}).get("value")              # noqa: E731
+    found = icp.signs(ev) if ev.get("certified") else []
     roles = (ev.get("compliance_hiring") or {}).get("roles") or (ev.get("security_hiring") or {}).get("roles")
     out = [c.stage, size_label(ev) if ev.get("size") else None, f"Hiring: {roles[0][:40]}" if roles else None,
-           "Sells to enterprises" if val("enterprise_focus") else None, *[a.split(" (")[0] for a in (ev.get("regulated_data") or {}).get("areas", [])[:1]],
+           "Sells to enterprises" if "enterprise_focus" in found else None, *[a.split(" (")[0] for a in (ev.get("regulated_data") or {}).get("areas", [])[:1] if "regulated_data" in found],
            "Certification in progress" if (ev.get("certified") or {}).get("status") == "in_progress" else "No SOC 2 found"]
     return [x for x in out if x]
 
@@ -125,7 +126,7 @@ def snapshot() -> dict:
         for c in fits:
             ct, d, t = contacts.get(c.id), drafts.get(c.id), threads.get(c.id)
             companies.append({
-                "id": c.id, "name": c.name, "website": c.website, "why": c.why_fit, "sources": (c.evidence or {}).get("sources", []), "score": c.score,
+                "id": c.id, "name": c.name, "website": c.website, "why": c.why_fit, "sources": (c.evidence or {}).get("sources", []), "score": c.score, "signs": len(icp.signs(c.evidence)),
                 "one_liner": c.one_liner or (c.evidence or {}).get("one_liner"), "chips": _chips(c), "reasoning": c.reasoning, "flags": c.flags, "stage": c.stage,
                 "contact": {"name": ct.name, "title": ct.title, "email": ct.email} if ct else None, "thread_id": t.id if t else None,
                 "draft": {"id": d.id, "subject": d.subject, "text": engine.full_text(d, ct), "status": d.status, "problems": d.problems,
@@ -291,7 +292,7 @@ def companies():
     with session() as s:
         crm = {r.company_id: r.stage for r in s.scalars(select(CrmRecord))}
         return [{"id": c.id, "name": c.name, "website": c.website, "status": c.status, "fit": c.icp_fit, "reason": c.reason or c.reasoning, "stage": c.stage,
-                 "employees": "-".join(map(str, c.evidence["size"]["range"])) if (c.evidence.get("size") or {}).get("range") else c.employees, "score": c.score, "crm": crm.get(c.id, "New lead" if c.icp_fit else ""), "pages": c.pages}
+                 "employees": "-".join(map(str, c.evidence["size"]["range"])) if (c.evidence.get("size") or {}).get("range") else c.employees, "score": c.score, "signs": len(icp.signs(c.evidence)) if (c.evidence or {}).get("certified") else 0, "crm": crm.get(c.id, "New lead" if c.icp_fit else ""), "pages": c.pages}
                 for c in s.scalars(select(Company).order_by(Company.id.desc()).limit(300))]
 
 

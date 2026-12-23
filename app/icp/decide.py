@@ -10,11 +10,12 @@ Also rejected: competitors and existing Sprinto customers.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from app.research.evidence import size_label
 from app.constants import (REASON_CERTIFIED, REASON_COMPETITOR, REASON_CUSTOMER, REASON_NOT_B2B, REASON_SIZE,
-                           REASON_STAGE, SIZE_BAND, SIZE_SOFT)
+                           REASON_SIGNS, REASON_STAGE, SIZE_BAND, SIZE_SOFT)
 
 STAGE_OK = ("Series A", "Series B", "Series C")
 STAGE_OUT = ("Seed", "Pre-seed", "Series D+", "Public", "Other")
@@ -150,6 +151,38 @@ WEIGHTS = {
 }
 
 
+# A quote has to say the thing it is used for. "Get a demo" does not show enterprise customers, and a product that "is next" doesn't exist yet.
+SAYS_ENTERPRISE = re.compile(r"enterprise|\bsso\b|saml|single sign-on|fortune \d|global 2000|(?:contact|talk to) (?:our )?sales|(?:world'?s?|’s) largest|large (?:companies|organi[sz]ations)|public companies", re.I)
+SAYS_REGULATED = re.compile(r"health|hipaa|patient|clinic|medical|financ|bank|lend|mortgage|insur|payment|pagament|money|payroll|\bhr\b|employee|public sector|government|"
+                            r"sensitive|personal data|\bpii\b|crypto|trading|stocks|tax|account", re.I)
+NOT_YET = re.compile(r"\b(?:is|are|coming) (?:next|soon)\b|\bcoming\b.{0,12}\b(?:soon|20\d\d)\b|\bwaitlist\b|\bwill (?:launch|offer|support)\b|without enterprise", re.I)
+MIN_SIGNS = 2
+
+
+def _proven(ev: dict, dim: str, says: re.Pattern) -> bool:
+    return ev[dim]["value"] is True and any(says.search(t) and not NOT_YET.search(t) for t in (str(e.get("text") or "") for e in ev[dim].get("evidence", [])))
+
+
+def signs(ev: dict) -> list[str]:
+    """Buying signs that are actually shown by the evidence. Stage and size are the basics, not signs."""
+    if not (ev or {}).get("certified"):
+        return []                                      # not researched yet
+    found = {"compliance_hiring": ev["compliance_hiring"]["value"] is True, "certification_in_progress": ev["certified"]["status"] == "in_progress",
+             "jd_compliance": ev["jd_compliance"]["value"] is True, "enterprise_focus": _proven(ev, "enterprise_focus", SAYS_ENTERPRISE),
+             "enterprise_sales_hiring": ev["enterprise_sales_hiring"]["value"] is True, "security_hiring": ev["security_hiring"]["value"] is True,
+             "regulated_data": _proven(ev, "regulated_data", SAYS_REGULATED)}
+    return [k for k, v in found.items() if v]
+
+
+def qualify(ev: dict, stage: str | None = None) -> Decision:
+    """The basics first, then at least two proven reasons to need Sprinto now. A missing size or stage never counts against a company here."""
+    d = decide(facts_from_evidence(ev, stage))
+    n = len(signs(ev))
+    if d.shortlisted and n < MIN_SIGNS:
+        return Decision(False, "dropped", REASON_SIGNS, d.flags, [f"Matches the basics, but only {n} proven buying sign{'' if n == 1 else 's'}; at least {MIN_SIGNS} are needed."], d.rank_penalty)
+    return d
+
+
 def score(ev: dict, decision: Decision) -> tuple[float, list[str]]:
     pts, reasons = 0.0, []
 
@@ -160,13 +193,9 @@ def score(ev: dict, decision: Decision) -> tuple[float, list[str]]:
             pts += p
             reasons.append(label)
 
-    add("compliance_hiring", ev["compliance_hiring"]["value"] is True)
-    add("certification_in_progress", ev["certified"]["status"] == "in_progress")
-    add("jd_compliance", ev["jd_compliance"]["value"] is True)
-    add("enterprise_focus", ev["enterprise_focus"]["value"] is True)
-    add("enterprise_sales_hiring", ev["enterprise_sales_hiring"]["value"] is True)
-    add("security_hiring", ev["security_hiring"]["value"] is True)
-    add("regulated_data", ev["regulated_data"]["value"] is True)
+    found = signs(ev)
+    for key in WEIGHTS:
+        add(key, key in found)
     add("stage_known", bool(ev["stage"].get("funding_stage")))
     add("size_in_band", size_partition(ev["size"]["value"], ev["size"].get("range")) == "within")
     return max(0.0, pts - decision.rank_penalty), reasons
@@ -188,7 +217,7 @@ def why_fit(name: str, ev: dict, decision: Decision) -> tuple[str, list[dict]]:
         parts.append(f"{', '.join(ev['certified']['frameworks']) or 'certification'} in progress")
     elif ev["certified"]["value"] is not True:
         parts.append("no SOC 2 found on its site")
-    if ev["enterprise_focus"]["value"]:
+    if "enterprise_focus" in signs(ev):
         parts.append("selling to enterprises")
     if ev["regulated_data"]["areas"]:
         parts.append(ev["regulated_data"]["areas"][0].split(" (")[0].lower() + " data")
@@ -217,8 +246,9 @@ SHOW = {"compliance_hiring": ("compliance_hiring", "Hiring for compliance"), "ce
 def explain(ev: dict, stage: str | None = None) -> dict:
     """Every check and every point, worked out by the same rules that made the decision."""
     f = facts_from_evidence(ev, stage)
-    d = decide(f)
+    d = qualify(ev, stage)
     total, got = score(ev, d)
+    found = signs(ev)
     lo, hi = SIZE_BAND
     part = size_partition(f.employees, f.size_range)
     shown = f"{f.size_range[0]}-{f.size_range[1]} people" if f.size_range else f"{f.employees} people"
@@ -231,12 +261,15 @@ def explain(ev: dict, stage: str | None = None) -> dict:
         ("Not certified yet", *(("fail", "Already certified, so it already has what Sprinto sells") if f.certified else ("pass", "Certification work has started but is not finished" if ev["certified"]["status"] == "in_progress" else "Not certified") if f.certified is False else
                                 ("unknown", "No certificate found on the pages it read"))),
         ("Not a competitor", *(("fail", "Sells compliance software itself") if f.competitor else ("pass", "No sign of it"))),
-        ("Not already a Sprinto customer", *(("fail", "Its trust page is powered by Sprinto") if f.sprinto_customer else ("pass", "No sign of it")))]
+        ("Not already a Sprinto customer", *(("fail", "Its trust page is powered by Sprinto") if f.sprinto_customer else ("pass", "No sign of it"))),
+        (f"At least {MIN_SIGNS} proven buying signs", "pass" if len(found) >= MIN_SIGNS else "fail", f"{len(found)} of 7 found")]
     points = []
     for key, (dim, label) in SHOW.items():
         mx, name = WEIGHTS[key]
-        e = next((x for x in (ev.get(dim) or {}).get("evidence", []) if str(x.get("url") or "").startswith("http")), {}) if name in got else {}
-        points.append({"label": label, "got": mx if name in got else 0, "max": mx, "quote": (e.get("text") or "")[:160], "url": e.get("url")})
+        says = {"enterprise_focus": SAYS_ENTERPRISE, "regulated_data": SAYS_REGULATED}.get(key)
+        e = next((x for x in (ev.get(dim) or {}).get("evidence", []) if str(x.get("url") or "").startswith("http") and
+                  (says is None or says.search(x.get("text") or "") and not NOT_YET.search(x.get("text") or ""))), {}) if name in got else {}
+        points.append({"sign": key not in ("stage_known", "size_in_band"), "label": label, "got": mx if name in got else 0, "max": mx, "quote": (e.get("text") or "")[:160], "url": e.get("url")})
     minus = [{"label": t, "points": n} for k, t, n in (("stage_unknown", "Funding round not found", 10), ("size_unknown", "Team size not found", 5), ("size_near_band", f"Team size only close to {lo}-{hi}", 3)) if k in d.flags]
     return {"fit": d.shortlisted, "status": d.status, "reason": d.reason, "checks": [{"name": n, "result": r, "text": t} for n, r, t in checks],
-            "points": points, "minus": minus, "total": total, "max": sum(p for p, _ in WEIGHTS.values())}
+            "signs": len(found), "points": points, "minus": minus, "total": total, "max": sum(p for p, _ in WEIGHTS.values())}
