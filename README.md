@@ -43,6 +43,11 @@ This is the real app with a simulated web, mailbox and prospects. The page says 
 
 The model reads and writes text. Code decides the recipient, the times, the state and whether anything is sent. See `DECISIONS.md`.
 
+## Cost
+Every paid call is recorded and priced in `app/costs.py` (list prices, checked 23 Dec 2026). The Live page shows the total, the cost per fit
+company, per conversation and per meeting. Measured with the real AI over 36 test conversations: about Rs 1.70 to write one first email and
+about Rs 1 to handle one conversation. Not included: hosting. Free credits make the real bill lower. Set `USD_INR` to change the rate.
+
 ## Tests and evals
 
 ```bash

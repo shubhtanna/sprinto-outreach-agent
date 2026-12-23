@@ -8,6 +8,7 @@ import unicodedata
 
 import httpx
 
+from app import costs
 from app.config import settings
 from app.db import ApiCache, Contact, session
 from app.research import fetch as F
@@ -76,7 +77,10 @@ def _hunter(path: str, params: dict) -> dict | None:
             _hunter_off["v"] = True        # credits out / key problem: stop calling Hunter this run
             raise ItemError(f"Hunter HTTP {r.status_code}")
         raise_for(r)
-        return r.json().get("data") or {}
+        data = r.json().get("data") or {}
+        if data.get("emails") or data.get("email"):    # Hunter charges only when it finds someone
+            costs.record("hunter", "hunter")
+        return data
 
     res = call_tool("hunter", go, context={"path": path})
     if res.ok:

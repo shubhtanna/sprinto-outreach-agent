@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
+from app import costs
 from app.config import settings
 from app.research import fetch as F
 
@@ -27,6 +28,7 @@ def search(query: str, n: int = 6) -> list[dict] | None:
                            headers={"X-API-KEY": settings.serper_api_key},
                            json={"q": query, "num": n})
             if r.status_code == 200:
+                costs.record("serper", "serper")
                 out = [{"title": x.get("title", ""), "link": x.get("link", ""), "snippet": x.get("snippet", "")}
                        for x in r.json().get("organic", [])[:n]]
         except Exception:

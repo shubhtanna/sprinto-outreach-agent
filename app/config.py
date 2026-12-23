@@ -69,9 +69,7 @@ class Settings:
     openai_api_key: str = field(default_factory=lambda: _s("OPENAI_API_KEY"))
     llm_timeout: int = field(default_factory=lambda: _i("LLM_TIMEOUT", 40))
     llm_max_calls_per_hour: int = field(default_factory=lambda: _i("LLM_MAX_CALLS_PER_HOUR", 600))
-    usd_per_m_in: float = field(default_factory=lambda: _f("LLM_USD_PER_M_IN", 0.30))
-    usd_per_m_out: float = field(default_factory=lambda: _f("LLM_USD_PER_M_OUT", 2.50))
-    usd_inr: float = field(default_factory=lambda: _f("USD_INR", 85.0))
+    usd_inr: float = field(default_factory=lambda: _f("USD_INR", 92.6))
     # data sources
     hunter_api_key: str = field(default_factory=lambda: _s("HUNTER_API_KEY"))
     serper_api_key: str = field(default_factory=lambda: _s("SERPER_API_KEY"))

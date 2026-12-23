@@ -266,6 +266,18 @@ class Setting(Base):
     value: Mapped[Any] = mapped_column(JSON)
 
 
+class Usage(Base):
+    """One paid call: which service, for which step, how many tokens. Prices live in app/costs.py."""
+    __tablename__ = "usage"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    service: Mapped[str] = mapped_column(String(80))
+    task: Mapped[str] = mapped_column(String(40))
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_cached: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class ApiCache(Base):
     __tablename__ = "api_cache"
     key: Mapped[str] = mapped_column(String(500), primary_key=True)

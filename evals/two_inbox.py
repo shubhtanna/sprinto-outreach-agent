@@ -366,6 +366,9 @@ def main() -> int:
     out.with_suffix(".md").write_text("\n".join(md))
     out.with_suffix(".json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
     print(head)
+    from app import costs
+    c = costs.summary()
+    print(f"Cost at list prices: {c['total']} rupees for {len(res)} conversations; by step: {c['steps']}; by service: {c['services']}")
     for n, ok in checks:
         print("PASS" if ok else "FAIL", n)
     return 0 if good == total else 1

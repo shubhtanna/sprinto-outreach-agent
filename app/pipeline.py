@@ -16,7 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from sqlalchemy import select
 
-from app import llm
+from app import costs, llm
 from app.config import settings
 from app.contacts import finder
 from app.db import Company, Run, session
@@ -210,7 +210,7 @@ def _work_through(run_id: int, cands: list[stage1.Candidate], want: int) -> tupl
 
 def _run(trigger: str, urls: list[str] | None) -> dict:
     finder.reset_hunter()
-    before = dict(llm.STATS)
+    before, cost_from = dict(llm.STATS), costs.last_id()
     with session() as s:
         r = Run(trigger=trigger)
         s.add(r)
@@ -253,7 +253,7 @@ def _run(trigger: str, urls: list[str] | None) -> dict:
                                       "websites to continue; non-fits are never added to make up the number.")
         _rank()
         stats["llm_calls"] = llm.STATS["calls"] - before["calls"]
-        stats["cost_inr"] = llm.cost_inr(before)
+        stats["cost_inr"] = costs.summary(cost_from)["total"]
         _finish(run_id, "done", stats)
         emit("run_done", f"Run finished: {stats['shortlisted']} shortlisted, {stats['fits']} ICP fit", **stats)
     except Exception as e:  # noqa: BLE001
