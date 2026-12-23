@@ -104,6 +104,8 @@ def snapshot() -> dict:
     with session() as s:
         n = lambda q: s.scalar(q) or 0                      # noqa: E731
         fits = s.scalars(select(Company).where(Company.icp_fit.is_(True)).order_by(Company.score.desc(), Company.id).limit(40)).all()
+        fits = sorted(fits, key=lambda c: "please_check" in (c.flags or []))          # strong fits first, each group by score
+        maybe = s.scalars(select(Company).where(Company.status == "manual_review", Company.icp_fit.is_(False)).order_by(Company.score.desc(), Company.id).limit(12)).all()
         ids = [c.id for c in fits]
         contacts = {c.company_id: c for c in s.scalars(select(Contact).where(Contact.company_id.in_(ids), Contact.primary.is_(True)).order_by(Contact.id))}
         drafts = {d.company_id: d for d in s.scalars(select(Draft).where(Draft.company_id.in_(ids)).order_by(Draft.version))}
@@ -130,7 +132,7 @@ def snapshot() -> dict:
         for c in fits:
             ct, d, t = contacts.get(c.id), drafts.get(c.id), threads.get(c.id)
             companies.append({
-                "id": c.id, "name": c.name, "website": c.website, "why": c.why_fit, "sources": (c.evidence or {}).get("sources", []), "score": c.score, "signs": len(icp.signs(c.evidence)), "extra": len(icp.moments(c.evidence)),
+                "id": c.id, "name": c.name, "website": c.website, "why": c.why_fit, "sources": (c.evidence or {}).get("sources", []), "score": c.score, "label": "Accepted by you" if "accepted_by_you" in (c.flags or []) else "Please check" if "please_check" in (c.flags or []) else "Strong fit", "signs": len(icp.signs(c.evidence)), "extra": len(icp.moments(c.evidence)),
                 "one_liner": c.one_liner or (c.evidence or {}).get("one_liner"), "chips": _chips(c), "reasoning": c.reasoning, "flags": c.flags, "stage": c.stage,
                 "contact": {"name": ct.name, "title": ct.title, "email": ct.email} if ct else None, "thread_id": t.id if t else None,
                 "draft": {"id": d.id, "subject": d.subject, "text": engine.full_text(d, ct), "status": d.status, "problems": d.problems,
@@ -143,6 +145,7 @@ def snapshot() -> dict:
             "paused": bool(get_setting("paused", False)), "running": pipeline.is_running(),
             "run": {"status": run.status, "stats": {k: v for k, v in (run.stats or {}).items() if k != "cost_inr"}, "error": run.error} if run else None,
             "decisions": handover.decisions(s), "counters": counters, "second_look": {"checked": len(again), "found": sum(m for _, m in again), "saved": sum(bool(f and m) for f, m in again)}, "companies": companies,
+            "maybe": [{"id": c.id, "name": c.name, "one_liner": c.one_liner or (c.evidence or {}).get("one_liner") or "", "why": f"{ {icp.REASON_SIZE: 'Team size is far from 50-200', icp.REASON_STAGE: 'Funding is outside Series A to C'}.get(c.reason, c.reason)}, but it has {len(icp.signs(c.evidence)) + len(icp.moments(c.evidence))} proven reasons to buy" if c.reason else "Not clear if it sells software to businesses", "signs": len(icp.signs(c.evidence)), "extra": len(icp.moments(c.evidence))} for c in maybe],
             "threads": [{"id": t.id, "company": nm, "contact": cn, "label": t.label, "state": t.state, "owner": t.owner, "emails": counts.get(t.id, 0)}
                         for t, nm, cn in rows],
             "log": [{"at": _clock(e.at), "kind": e.kind, "text": e.message} for e in log],
@@ -300,14 +303,44 @@ def companies():
                 for c in s.scalars(select(Company).order_by(Company.id.desc()).limit(300))]
 
 
+def _accept(cid: int) -> None:
+    try:
+        pipeline.accept(cid)
+    except Exception as e:  # noqa: BLE001 - it goes back to waiting, never lost half-way
+        emit("accept_failed", f"Could not add this company: {type(e).__name__}. Please try again", company_id=cid)
+    with session() as s:
+        c = s.get(Company, cid)
+        if c.status == "researching":
+            c.status = "manual_review"
+
+
+@app.post("/api/companies/{cid}/decide")
+def decide_company(cid: int, body: dict):
+    """A person answers for a "please check" company: yes or no. Only those; a certified company or a competitor can never be waved through."""
+    yes = body.get("fit") is True
+    with session() as s:
+        c = s.get(Company, cid)
+        if not c or c.status != "manual_review" or c.icp_fit:
+            raise HTTPException(409, "This company is not waiting for a decision")
+        name = c.name
+        c.status = "researching" if yes else "dropped"    # a second click finds nothing to decide
+        if not yes:
+            c.reason = "you said no"
+    if yes:
+        threading.Thread(target=_accept, args=(cid,), daemon=True).start()
+    else:
+        emit("dropped", f"You said no to {name}", company_id=cid)
+    return {"ok": True}
+
+
 @app.get("/api/companies/{cid}/why")
 def why(cid: int):
     with session() as s:
         c = s.get(Company, cid)
         if not c or not (c.evidence or {}).get("certified"):
             raise HTTPException(404, "This company has not been researched yet")
-        above = s.scalar(select(func.count()).select_from(Company).where(Company.icp_fit.is_(True), Company.score > c.score)) or 0
-        fits = s.scalar(select(func.count()).select_from(Company).where(Company.icp_fit.is_(True))) or 0
+        order = sorted(s.scalars(select(Company).where(Company.icp_fit.is_(True))), key=lambda x: ("please_check" in (x.flags or []), -(x.score or 0), x.id))
+        above, fits = [x.id for x in order].index(cid) if c.icp_fit else 0, len(order)
         return {"name": c.name, "score": c.score, "rank": above + 1 if c.icp_fit else None, "fits": fits, **icp.explain(c.evidence, c.stage), "fit": c.icp_fit, "status": c.status, "reason": c.reason}
 
 

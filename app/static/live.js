@@ -69,11 +69,15 @@ function steps() {
 
 // ---------------------------------------------------------------- 1 and 2
 function fits() {
+  const m = S.maybe || []; $("maybe").hidden = !m.length;
+  $("maybe").replaceChildren(h("h3", {}, "Please check: not a clear yes or no", h("small", {}, "These fail one rule but have strong reasons, or something was unclear. Nothing is sent unless you add them.")), ...m.map(c => h("div", {class: "maybe"},
+    h("div", {}, h("b", {}, c.name), h("span", {}, c.one_liner), h("span", {}, c.why), whyBtn(c)),
+    h("div", {class: "row"}, [["Add to list", true, "btn gold small"], ["Not a fit", false, "btn small"]].map(([t, fit, cls]) => h("button", {class: cls, onclick: async e => { e.target.disabled = true; if (await post(`/api/companies/${c.id}/decide`, {fit})) toast(fit ? `${c.name} added. Writing its draft` : `${c.name} removed`); else e.target.disabled = false; }}, t))))));
   const a = S.second_look; $("again").hidden = !a?.checked;
   if (a?.checked) $("again").replaceChildren(h("b", {}, "A low score is not a no. "), `The agent looked again at ${a.checked} low scorer${a.checked === 1 ? "" : "s"} and found a new reason to buy at ${a.found || "none"}.` + (a.found ? ` ${a.saved} joined the list` + (a.found > a.saved ? `; ${a.found - a.saved} failed another check, such as already having SOC 2 or ISO 27001.` : ".") : ""));
   const b = $("fits").tBodies[0];
   b.replaceChildren(...(S.companies.length ? S.companies.map(c => h("tr", {class: c.id === company ? "sel" : null, onclick: () => pick(c)},
-    h("td", {}, h("button", {}, c.name), c.thread_id ? h("span", {class: "st ok"}, "✓ Email sent") : h("span", {class: "st"}, c.draft ? "Draft ready" : "Writing draft…")),
+    h("td", {}, h("button", {}, c.name), h("span", {class: "fitlabel" + (c.label === "Please check" ? " check" : "")}, c.label), c.thread_id ? h("span", {class: "st ok"}, "✓ Email sent") : h("span", {class: "st"}, c.draft ? "Draft ready" : "Writing draft…")),
     h("td", {title: c.reasoning}, c.one_liner || "", h("div", {class: "chips"}, c.chips.map(x => h("span", {class: "chip"}, x))), h("span", {class: "src"}, c.sources.length ? "Sources: " : "", c.sources.filter(s => link(s.url)).flatMap((s, i) => [i ? ", " : "", h("a", {href: s.url, target: "_blank", rel: "noopener noreferrer", onclick: e => e.stopPropagation()}, s.label)])), h("div", {}, whyBtn(c))),
     h("td", {}, c.contact?.name || "-"), h("td", {}, c.contact?.title || "-"),
     h("td", {}, c.contact?.email ? [c.contact.email, h("br"), h("span", {class: "tag demo"}, "Demo only")] : "-")))
@@ -94,9 +98,11 @@ async function why(id) {
   const look = w.second_look, n = Math.round(w.score), passed = w.checks.filter(c => c.result === "pass").length;
   box.replaceChildren(
     h("header", {}, h("h2", {id: "why-title"}, w.fit ? `Why ${w.name} was picked` : w.status === "manual_review" ? `Why ${w.name} needs a person` : `Why ${w.name} was not picked`), h("button", {class: "btn small", onclick: () => box.close()}, "Close")),
-    h("p", {class: "lead"}, w.saved ? `Its score is low, so the agent looked again and found a real reason to buy. Number ${w.rank} of ${w.fits} in line to be emailed.`
+    h("p", {class: "lead"}, w.accepted ? "It did not pass every rule, but you added it yourself."
+      : !w.strong && w.fit ? `Please check this one. It passes the rules, but its reasons are only about sales. Nothing shows yet that its customers ask for security proof.`
+      : w.saved ? `Its score is low, so the agent looked again and found a real reason to buy. Number ${w.rank} of ${w.fits} in line to be emailed.`
       : w.fit ? `It passed the basics and shows ${w.signs} real buying signs. Number ${w.rank} of ${w.fits} in line to be emailed.`
-      : w.status === "manual_review" ? "One check could not be answered, so a person decides." : w.reason === "too few buying signs" ? `It matches the basics, but has only ${w.signs + (look?.moments.length || 0)} proven reason${w.signs + (look?.moments.length || 0) === 1 ? "" : "s"} to buy now. It needs at least 2.${look ? " The agent looked a second time and still found no more." : ""}` : `It failed a check: ${w.reason}. Nothing else can make up for that.`),
+      : w.status === "manual_review" ? (w.reason ? `It fails one rule (${w.reason}) but has strong reasons to buy, so you decide.` : "One check could not be answered, so you decide.") : w.reason === "too few buying signs" ? `It matches the basics, but has only ${w.signs + (look?.moments.length || 0)} proven reason${w.signs + (look?.moments.length || 0) === 1 ? "" : "s"} to buy now. It needs at least 2.${look ? " The agent looked a second time and still found no more." : ""}` : `It failed a check: ${w.reason}. Nothing else can make up for that.`),
     h("div", {class: "whygrid"},
       h("section", {}, h("h3", {}, "1. Does it fit?", h("span", {}, `${passed} passed${unknown ? `, ${unknown} not found` : ""}`)), h("ul", {class: "checks"}, w.checks.map(c => h("li", {class: c.result}, h("i", {"aria-hidden": "true"}, {pass: "✓", fail: "✕", unknown: "?"}[c.result]), h("div", {}, h("b", {}, c.name), h("span", {}, c.text), c.quote ? quoted(c) : "")))), look ? second(look) : ""),
       h("section", {}, h("h3", {}, "2. Who first?", h("span", {}, `${n} of ${w.max} points`)), h("p", {class: "hint", style: "margin:0 0 8px"}, `${w.signs} of 7 buying signs found. A sign counts only if a sentence proves it.`),

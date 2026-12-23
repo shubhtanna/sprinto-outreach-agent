@@ -157,6 +157,10 @@ SAYS_REGULATED = re.compile(r"health|hipaa|patient|clinic|medical|financ|bank|le
                             r"sensitive|personal data|\bpii\b|crypto|trading|stocks|tax|account", re.I)
 NOT_YET = re.compile(r"\b(?:is|are|coming) (?:next|soon)\b|\bcoming\b.{0,12}\b(?:soon|20\d\d)\b|\bwaitlist\b|\bwill (?:launch|offer|support)\b|without enterprise", re.I)
 MIN_SIGNS = 2
+NOT_A_JOB = re.compile(r"\bsalar(?:y|ies)\b|\binterview\b", re.I)            # a salary page is not an open role
+# These say its customers or its data need protecting. Hiring sales people or having an enterprise plan alone does not.
+STRONG = {"compliance_hiring", "certification_in_progress", "jd_compliance", "security_hiring", "regulated_data"}
+STRONG_MOMENTS = {"big_customer", "asked_for_proof"}
 
 
 def _proven(ev: dict, dim: str, says: re.Pattern) -> bool:
@@ -167,9 +171,12 @@ def signs(ev: dict) -> list[str]:
     """Buying signs that are actually shown by the evidence. Stage and size are the basics, not signs."""
     if not (ev or {}).get("certified"):
         return []                                      # not researched yet
-    found = {"compliance_hiring": ev["compliance_hiring"]["value"] is True, "certification_in_progress": ev["certified"]["status"] == "in_progress",
+    def hiring(dim: str) -> bool:
+        roles = ev[dim].get("roles") or []
+        return ev[dim]["value"] is True and (not roles or any(not NOT_A_JOB.search(r) for r in roles))
+    found = {"compliance_hiring": hiring("compliance_hiring"), "certification_in_progress": ev["certified"]["status"] == "in_progress",
              "jd_compliance": ev["jd_compliance"]["value"] is True, "enterprise_focus": _proven(ev, "enterprise_focus", SAYS_ENTERPRISE),
-             "enterprise_sales_hiring": ev["enterprise_sales_hiring"]["value"] is True, "security_hiring": ev["security_hiring"]["value"] is True,
+             "enterprise_sales_hiring": hiring("enterprise_sales_hiring"), "security_hiring": hiring("security_hiring"),
              "regulated_data": _proven(ev, "regulated_data", SAYS_REGULATED)}
     return [k for k, v in found.items() if v]
 
@@ -179,7 +186,31 @@ def moments(ev: dict) -> list[dict]:
     return ((ev or {}).get("second_look") or {}).get("moments") or []
 
 
+def strong(ev: dict) -> bool:
+    """At least one reason is about security, sensitive data or a big customer, not only about sales."""
+    return bool(STRONG & set(signs(ev)) or any(m["kind"] in STRONG_MOMENTS for m in moments(ev)))
+
+
 def qualify(ev: dict, stage: str | None = None) -> Decision:
+    """The rules, then two honest shades: a fit that rests only on sales signs says "please check", and a company outside only the size or
+    the funding stage but with strong reasons is shown to a person instead of being lost."""
+    d = _qualify(ev, stage)
+    if d.shortlisted and not strong(ev):
+        d.flags.append("please_check")
+        d.notes.append("Please check: its reasons are only about sales, not about security or data.")
+    if d.reason in (REASON_SIZE, REASON_STAGE) and len(signs(ev)) + len(moments(ev)) >= MIN_SIGNS and strong(ev) and facts_from_evidence(ev, stage).b2b and _only_one_miss(ev, stage):
+        d = Decision(False, "manual_review", d.reason, ["please_check"], [*d.notes, "It has strong reasons to buy, so a person decides."])
+    if d.status == "manual_review" and (ev or {}).get("accepted"):
+        d = Decision(True, "qualified", None, ["accepted_by_you"], [*d.notes, "You accepted it."])
+    return d
+
+
+def _only_one_miss(ev: dict, stage: str | None) -> bool:
+    f = facts_from_evidence(ev, stage)
+    return (f.stage in STAGE_OUT) != (size_partition(f.employees, f.size_range) == "far_outside")
+
+
+def _qualify(ev: dict, stage: str | None = None) -> Decision:
     """The basics first, then at least two proven reasons to need Sprinto now: buying signs, or moments found by the second look. A missing size or stage never counts against a company here."""
     d = decide(facts_from_evidence(ev, stage))
     n, extra = len(signs(ev)), moments(ev)
@@ -265,7 +296,7 @@ def explain(ev: dict, stage: str | None = None) -> dict:
                                ("pass", "No round named, but its hiring or pricing shows a growing company") if f.stage_signal else ("unknown", "Round not found, so it is kept lower down"))),
         (f"About {lo}-{hi} people", *{"within": ("pass", shown), "near_band": ("pass", f"{shown}, close enough to {lo}-{hi}"), "far_outside": ("fail", f"{shown}, too far from {lo}-{hi}"),
                                       "missing": ("unknown", "Size not found. A missing fact is never a reason to reject")}[part]),
-        ("Sells software to businesses", *(("pass", "Yes, from its website") if f.b2b else ("fail", "No") if f.b2b is False else ("unknown", "Not clear, so a person decides"))),
+        ("Sells software to businesses", *(("pass", "Yes, checked twice: that is what customers pay for" if ev.get("product_checked") == "software" else "Yes, from its website") if f.b2b else ("fail", "No") if f.b2b is False else ("unknown", "Not clear, so a person decides"))),
         ("Not certified yet", *(("fail", "Already certified, so it already has what Sprinto sells") if f.certified else ("pass", "Certification work has started but is not finished" if ev["certified"]["status"] == "in_progress" else "No certificate on its site, its trust page or Google") if f.certified is not True and (ev["certified"].get("searched") or ev["certified"]["status"] == "in_progress") else
                                 ("unknown", "No certificate found on the pages it read"))),
         ("Not a competitor", *(("fail", "Sells compliance software itself") if f.competitor else ("pass", "No sign of it"))),
@@ -282,5 +313,5 @@ def explain(ev: dict, stage: str | None = None) -> dict:
     held = next((e for e in ev["certified"].get("evidence", []) if e.get("text")), {}) if f.certified else {}
     minus = [{"label": t, "points": n} for k, t, n in (("stage_unknown", "Funding round not found", 10), ("size_unknown", "Team size not found", 5), ("size_near_band", f"Team size only close to {lo}-{hi}", 3)) if k in d.flags]
     return {"fit": d.shortlisted, "status": d.status, "reason": d.reason, "checks": [{"name": n, "result": r, "text": t, **({"quote": held["text"][:160], "url": held.get("url")} if held and n == "Not certified yet" else {})} for n, r, t in checks],
-            "second_look": ev.get("second_look"), "saved": "second_look" in d.flags,
+            "strong": strong(ev), "accepted": "accepted_by_you" in d.flags, "second_look": ev.get("second_look"), "saved": "second_look" in d.flags,
             "signs": len(found), "points": points, "minus": minus, "total": total, "max": sum(p for p, _ in WEIGHTS.values())}

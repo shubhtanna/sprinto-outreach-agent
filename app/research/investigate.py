@@ -212,14 +212,14 @@ class Investigation:
         return any(re.fullmatch(re.escape(n) + tail, slug) for n in {c(self.name), label, c(self.domain)} if n)
 
     def search_signals(self) -> None:
-        if self.ev["size"]["value"] is None:
+        if not (self.ev["size"].get("range") and "linkedin." in str(self.ev["size"]["evidence"])):
             res = search(f'site:linkedin.com/company "{self.name}" employees') or []
             own = [r for r in res if self.own_linkedin(r["link"])]
             for r in own:                              # LinkedIn's official band first, then a plain count
                 txt = f"{r['title']} {r['snippet']}"
                 m = E.SIZE_RANGE.search(txt)
                 if m:
-                    E.set_size_range(self.ev, int(m.group(1).replace(",", "")), int(m.group(2).replace(",", "")), E.snippet(txt, m), r["link"])
+                    E.set_size_range(self.ev, int(m.group(1).replace(",", "")), int(m.group(2).replace(",", "")), E.snippet(txt, m), r["link"], official=True)
                     break
             if self.ev["size"]["value"] is None:
                 for r in own:
@@ -236,7 +236,7 @@ class Investigation:
                 if same_name_only(self.name, r["title"], self.domain) or (not mentions(self.name, r["title"]) and same_name_only(self.name, r["snippet"], self.domain)):
                     src = src or r["link"]
                     t = re.split(r"\s[-|·]\s", r["title"])[0].strip()
-                    if 4 < len(t) < 90 and not re.search(r"\bjobs?\b at|\bjobs in\b", t, re.I):
+                    if 4 < len(t) < 90 and not re.search(r"\bjobs?\b at|\bjobs in\b|\bsalar(?:y|ies)\b|\binterview\b", t, re.I):
                         titles.append(t)
                         links.setdefault(E.clean_title(t), r["link"])
             if titles:

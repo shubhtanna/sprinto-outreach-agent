@@ -119,9 +119,8 @@ def research_company(company_id: int, home: F.Page | None = None) -> bool:
         d = icp.qualify(ev, c.stage)
         if d.reason == icp.REASON_SIGNS:               # a low score means look again, not no
             d = _second_look(ev, c.name, c.website, c.one_liner, c.stage, company_id)
-        if d.shortlisted:                              # looks like a fit: now try to prove it is not one
-            verify.verify(ev, c.name, F.domain_of(c.website))
-            d = icp.qualify(ev, c.stage)
+        if d.shortlisted or d.reason and d.status == "manual_review":
+            d = _prove_wrong(ev, c.name, c.website, c.stage, home)
         pts, reasons = icp.score(ev, d)
         why, srcs = icp.why_fit(c.name, ev, d)
         ev["sources"], ev["score_reasons"] = srcs, reasons
@@ -143,6 +142,30 @@ def research_company(company_id: int, home: F.Page | None = None) -> bool:
              trace=traceback.format_exc()[-1500:])
         _save(company_id, status="error", reason=f"{type(e).__name__}: {str(e)[:200]}")
         return False
+
+
+def _prove_wrong(ev: dict, name: str, site: str, stage: str | None, home: F.Page | None = None):
+    """It looks like a fit: now try to prove it is not one. What do customers pay for, and is it certified already?"""
+    dom = F.domain_of(site)
+    verify.check_product(ev, name, dom, home.text if home is not None and home.ok else None)
+    if icp.qualify(ev, stage).status != "dropped":
+        verify.verify(ev, name, dom)
+    return icp.qualify(ev, stage)
+
+
+def accept(company_id: int) -> None:
+    """A person says yes to a "please check" company. It joins the list and gets a contact and a draft like any other."""
+    with session() as s:
+        c = s.get(Company, company_id)
+        ev = {**copy.deepcopy(c.evidence), "accepted": True}
+        name, domain, stage = c.name, c.domain, c.stage
+    d = icp.qualify(ev, stage)
+    if not d.shortlisted:
+        return
+    _save(company_id, evidence=ev, status=d.status, icp_fit=True, reason=None, reasoning=d.reasoning, flags=d.flags, score=icp.score(ev, d)[0])
+    emit("accepted", f"You accepted {name}", company_id=company_id)
+    _contact_and_draft(company_id, name, domain, ev)
+    _rank()
 
 
 def _second_look(ev: dict, name: str, site: str, what: str | None, stage: str | None, cid: int):
@@ -301,14 +324,31 @@ def recheck_certificates() -> None:
         recheck()
     _second_look_at_old_ones()
     _fix_job_links()
-    _reopen_wrongly_certified()
+    _recheck_products()
+    _reopen_wrongly_dropped()
 
 
-def _reopen_wrongly_certified() -> None:
-    """Companies dropped as "already certified" whose own proof names neither SOC 2 nor ISO 27001 are read again."""
+def _recheck_products() -> None:
+    """Fits accepted before the product check existed get it once."""
+    with session() as s:
+        todo = [(c.id, c.name, c.website, c.stage, copy.deepcopy(c.evidence)) for c in s.scalars(select(Company).where(Company.icp_fit.is_(True))) if (c.evidence or {}).get("certified") and not c.evidence.get("product_checked")]
+    for cid, name, site, stage, ev in todo:
+        try:
+            verify.check_product(ev, name, F.domain_of(site))
+            _save(cid, evidence=ev)
+        except Exception as e:  # noqa: BLE001
+            emit("recheck_failed", f"Could not check what {name} sells: {type(e).__name__}", company_id=cid)
+    if todo:
+        recheck()
+
+
+def _reopen_wrongly_dropped() -> None:
+    """Read again: companies dropped as "already certified" whose own proof names neither SOC 2 nor ISO 27001, and companies dropped for
+    a size that did not come from their LinkedIn page (a website's "7 people" was taken for the team)."""
     with session() as s:
         ids = [c.id for c in s.scalars(select(Company).where(Company.reason == icp.REASON_CERTIFIED)) if not (c.evidence or {}).get("reopened")
                and not any(verify.CERT.search(x.get("text") or "") for x in (c.evidence or {}).get("certified", {}).get("evidence", []))]
+        ids += [c.id for c in s.scalars(select(Company).where(Company.reason == icp.REASON_SIZE)) if not (c.evidence or {}).get("reopened") and not (c.evidence or {}).get("size", {}).get("range")]
     for cid in ids:
         research_company(cid)
         with session() as s:
@@ -348,8 +388,7 @@ def _second_look_at_old_ones() -> None:
         try:
             d = _second_look(ev, name, site, what, stage, cid)
             if d.shortlisted:
-                verify.verify(ev, name, F.domain_of(site))
-                d = icp.qualify(ev, stage)
+                d = _prove_wrong(ev, name, site, stage)
             _save(cid, evidence=ev, status=d.status, icp_fit=d.shortlisted, reason=d.reason, reasoning=d.reasoning, flags=d.flags, score=icp.score(ev, d)[0])
             if d.shortlisted:
                 _contact_and_draft(cid, name, domain, ev)
@@ -371,6 +410,8 @@ def recheck() -> int:
                 continue
             d = icp.qualify(c.evidence, c.stage)
             c.score = icp.score(c.evidence, d)[0]
+            if c.icp_fit and d.shortlisted:
+                c.flags = d.flags
             if c.icp_fit and not d.shortlisted:
                 c.icp_fit, c.status, c.reason, c.reasoning = False, d.status, d.reason, d.reasoning
                 out.append((c.id, c.name, d.reason))

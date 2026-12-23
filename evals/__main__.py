@@ -65,6 +65,19 @@ def dp9_second_look(c):
     return NS(out=NS(before=before.shortlisted, fit=icp.qualify(ev).shortlisted, kinds=[m["kind"] for m in icp.moments(ev)], moments=icp.moments(ev), score_same=icp.score(ev, before)[0] == icp.score(ev, icp.qualify(ev))[0]))
 
 
+def dp10_product(c):
+    """It passed every rule so far. Is what customers pay for really software?"""
+    from app.icp import decide as icp
+    from app.research import evidence as E
+    from app.research import verify as V
+    ev = E.new_map("Series B", "raises", "https://news.example/1")
+    ev["b2b"]["value"], ev["certified"]["status"] = True, "not_mentioned"
+    E.set_bool(ev["security_hiring"], True, "Open role: Security Engineer", "https://acme.com/careers")
+    E.set_bool(ev["compliance_hiring"], True, "Open role: Compliance Manager", "https://acme.com/careers")
+    V.check_product(ev, c["name"], "acme.com", c["page"])
+    return NS(out=icp.qualify(ev))
+
+
 def dp3_scraper(c):
     import httpx
 

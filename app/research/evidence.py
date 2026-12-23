@@ -40,6 +40,9 @@ CONSUMER = re.compile(r"\b(add to cart|shop now|download the app|free shipping|o
 SIZE_RANGE = re.compile(r"(\d[\d,]*)\s*(?:-|–|to)\s*(\d[\d,]*)\s+employees", re.I)
 SIZE_ONE = re.compile(r"(?:team of|over|more than|nearly|about|approximately)?\s*(\d[\d,]*)\+?\s+"
                       r"(?:employees|people|team members|teammates|staff)\b", re.I)
+# On a company's own page "7 people" may be a booking for seven. Only words about its own team count.
+SIZE_SITE = re.compile(r"(?:team of|we are|we're|we have|grown to)\s+(?:now |a team of |over |more than |nearly |about |approximately |around )*(\d[\d,]*)\+?\s+(?:\w+ )?(?:employees|people|team members|teammates|staff|colleagues)\b|"
+                       r"(\d[\d,]*)\+?\s+(?:full-time )?(?:employees|team members|teammates)\b(?!\s*(?:or (?:more|less|fewer)|per|plan))|(\d[\d,]*)\+?\s+people\s+(?:work|on (?:our|the) team|across|in our)", re.I)
 EMAIL = re.compile(r"\b([a-z0-9._%+-]+)@([a-z0-9.-]+\.[a-z]{2,})\b", re.I)
 COMPLIANCE_ROLE = re.compile(r"\b(compliance|grc|governance,? risk|risk (?:and|&) compliance|it audit|internal audit|"
                              r"privacy (?:officer|manager|lead|counsel|analyst|engineer)|data protection|\bdpo\b|"
@@ -211,8 +214,8 @@ def extract_rules(ev: dict, text: str, url: str, kind: str, company: str = "") -
         lo, hi = int(m.group(1).replace(",", "")), int(m.group(2).replace(",", ""))
         set_size_range(ev, lo, hi, snippet(text, m), url)
     else:
-        for m in SIZE_ONE.finditer(text):
-            n = int(m.group(1).replace(",", ""))
+        for m in SIZE_SITE.finditer(text):
+            n = int(next(g for g in m.groups() if g).replace(",", ""))
             if 3 <= n <= 200000:
                 set_size(ev, n, snippet(text, m), url)
                 break
@@ -235,9 +238,10 @@ def set_size(ev: dict, n: int, text: str, url: str) -> None:
         add_quote(ev["size"], text, url)
 
 
-def set_size_range(ev: dict, lo: int, hi: int, text: str, url: str) -> None:
-    if ev["size"]["value"] is None:
-        ev["size"].update(value=(lo + hi) // 2, range=[lo, hi])
+def set_size_range(ev: dict, lo: int, hi: int, text: str, url: str, official: bool = False) -> None:
+    """official = the company's own LinkedIn page. It beats whatever number was seen on a website."""
+    if ev["size"]["value"] is None or official:
+        ev["size"].update(value=(lo + hi) // 2, range=[lo, hi], evidence=[] if official else ev["size"]["evidence"])
         add_quote(ev["size"], text, url)
 
 
@@ -323,7 +327,7 @@ def merge_llm(ev: dict, out: dict, page_text: str, url: str, kind: str) -> list[
     s = out.get("employees")
     if isinstance(s, dict) and isinstance(s.get("value"), (int, float)) and s["value"] > 0:
         quote = q(s.get("quote"))
-        if quote:
+        if quote and SIZE_SITE.search(quote):
             set_size(ev, int(s["value"]), quote, url)
     f = out.get("funding_stage")
     if isinstance(f, dict) and f.get("value") in ("Seed", "Series A", "Series B", "Series C", "Series D+", "Public"):
