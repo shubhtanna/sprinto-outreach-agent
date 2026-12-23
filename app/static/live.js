@@ -70,7 +70,7 @@ function steps() {
 // ---------------------------------------------------------------- 1 and 2
 function fits() {
   const a = S.second_look; $("again").hidden = !a?.checked;
-  if (a?.checked) $("again").replaceChildren(h("b", {}, "A low score is not a no. "), `The agent looked again at ${a.checked} low-scoring compan${a.checked === 1 ? "y" : "ies"} and found a real reason to email ${a.saved || "none"} of them.`);
+  if (a?.checked) $("again").replaceChildren(h("b", {}, "A low score is not a no. "), `The agent looked again at ${a.checked} low scorer${a.checked === 1 ? "" : "s"} and found a new reason to buy at ${a.found || "none"}.` + (a.found ? ` ${a.saved} joined the list` + (a.found > a.saved ? `; ${a.found - a.saved} failed another check, such as already having SOC 2 or ISO 27001.` : ".") : ""));
   const b = $("fits").tBodies[0];
   b.replaceChildren(...(S.companies.length ? S.companies.map(c => h("tr", {class: c.id === company ? "sel" : null, onclick: () => pick(c)},
     h("td", {}, h("button", {}, c.name), c.thread_id ? h("span", {class: "st ok"}, "✓ Email sent") : h("span", {class: "st"}, c.draft ? "Draft ready" : "Writing draft…")),
@@ -84,7 +84,7 @@ function pick(c) { company = c.id; if (c.thread_id) { thread = c.thread_id; pinn
 
 // The checks pick a company; the points only put the picked ones in order. This window shows both, with the sentence behind every point.
 const whyBtn = c => h("button", {class: "whybtn", onclick: e => { e.stopPropagation(); why(c.id); }}, `${c.signs} of 7 buying signs${c.extra ? ` + ${c.extra} found later` : ""}`, h("u", {}, "why?"));
-const quoted = m => h("small", {class: "q"}, `“${m.quote}” `, link(m.url) ? h("a", {href: m.url, target: "_blank", rel: "noopener noreferrer"}, "source") : "");
+const quoted = m => h("small", {class: "q"}, `“${m.quote}” `, link(m.url) && !m.url.includes("google.com/goto") ? h("a", {href: m.url, target: "_blank", rel: "noopener noreferrer"}, "source") : "");
 // A low score means look again, not no.
 const second = l => h("div", {class: "second" + (l.moments.length ? " found" : "")}, h("h4", {}, "Second look", h("span", {}, `${l.sources} more sources read`)),
   l.moments.length ? l.moments.map(m => h("div", {class: "moment"}, h("b", {}, m.label), quoted(m), m.say ? h("p", {}, h("em", {}, "What you can say: "), m.say) : "")) : h("p", {}, "The score was low, so the agent searched for a new big customer, a new market, or buyers asking for security proof. It found nothing it could prove, so it stays out."));

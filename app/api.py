@@ -125,7 +125,7 @@ def snapshot() -> dict:
             "emails_sent": n(select(func.count()).select_from(Message).where(Message.direction == "out")),
             "replies": n(select(func.count()).select_from(Message).where(Message.direction == "in")),
             "meetings": len(meetings), "avg_reply_s": round(latency, 1) if latency is not None else None}
-        again = [f for (f, e) in s.execute(select(Company.icp_fit, Company.evidence)) if (e or {}).get("second_look")]
+        again = [(f, bool(icp.moments(e))) for (f, e) in s.execute(select(Company.icp_fit, Company.evidence)) if (e or {}).get("second_look")]
         companies = []
         for c in fits:
             ct, d, t = contacts.get(c.id), drafts.get(c.id), threads.get(c.id)
@@ -142,7 +142,7 @@ def snapshot() -> dict:
                                   "No DATABASE_URL: data will be lost at the next deploy" if HOSTED and settings.database_url.startswith("sqlite") else None) if m],
             "paused": bool(get_setting("paused", False)), "running": pipeline.is_running(),
             "run": {"status": run.status, "stats": {k: v for k, v in (run.stats or {}).items() if k != "cost_inr"}, "error": run.error} if run else None,
-            "decisions": handover.decisions(s), "counters": counters, "second_look": {"checked": len(again), "saved": sum(bool(x) for x in again)}, "companies": companies,
+            "decisions": handover.decisions(s), "counters": counters, "second_look": {"checked": len(again), "found": sum(m for _, m in again), "saved": sum(bool(f and m) for f, m in again)}, "companies": companies,
             "threads": [{"id": t.id, "company": nm, "contact": cn, "label": t.label, "state": t.state, "owner": t.owner, "emails": counts.get(t.id, 0)}
                         for t, nm, cn in rows],
             "log": [{"at": _clock(e.at), "kind": e.kind, "text": e.message} for e in log],
