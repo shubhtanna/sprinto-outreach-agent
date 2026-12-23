@@ -16,6 +16,10 @@ const say = s => (s || "").replaceAll("_", " ");
 const link = u => /^https?:\/\//.test(u || "") ? u : null;
 let S = null, tab = "Live", company = null, thread = null, threadData = null, chart = "labels", prev = {}, busy = {}, pinned = false;
 const edits = {};
+// Examples fill panels that have no data yet. They are always marked, never counted, never stored, and go away with the first real item.
+let examples = true; try { examples = localStorage.getItem("examples") !== "off"; } catch {}
+const ex = (empty, ...k) => [h("p", {class: "empty"}, empty), examples ? h("div", {class: "ex"}, h("span", {class: "exl"}, "Example, not real data"), h("div", {inert: true}, k)) : ""];
+const EX_SCORES = [0, .33, .6, 0, 0, 0].map((score, i) => ({n: i + 1, score, company: "Example", agent: "interested", judge: score > .5 ? "hesitant" : score ? "needs_more_info" : "interested"}));
 
 async function post(url, body) {
   const r = await fetch(url, {method: "POST", headers: {"content-type": "application/json", "x-app": "live"}, body: JSON.stringify(body || {})});
@@ -71,17 +75,19 @@ function fits() {
     h("td", {title: c.reasoning}, c.one_liner || "", h("div", {class: "chips"}, c.chips.map(x => h("span", {class: "chip"}, x))), h("span", {class: "src"}, c.sources.length ? "Sources: " : "", c.sources.filter(s => link(s.url)).flatMap((s, i) => [i ? ", " : "", h("a", {href: s.url, target: "_blank", rel: "noopener noreferrer", onclick: e => e.stopPropagation()}, s.label)]))),
     h("td", {}, c.contact?.name || "-"), h("td", {}, c.contact?.title || "-"),
     h("td", {}, c.contact?.email ? [c.contact.email, h("br"), h("span", {class: "tag demo"}, "Demo only")] : "-")))
-    : [h("tr", {}, h("td", {colspan: 5, class: "empty"}, S.running ? "Researching companies. Fits appear here as they are found." : "No companies yet. Click Start process."))]));
+    : [h("tr", {}, h("td", {colspan: 5, class: "empty"}, S.running ? "Researching companies. Fits appear here as they are found." : ex("No companies yet. Click Start process.",
+      h("b", {}, "Northlane Pay"), h("div", {}, "Payments platform for retailers"), h("div", {class: "chips"}, ["Series B", "120 staff", "Hiring for compliance", "No SOC 2 found"].map(x => h("span", {class: "chip"}, x))), h("div", {}, "Priya Nair, Head of Compliance"))))]));
 }
 function pick(c) { company = c.id; if (c.thread_id) { thread = c.thread_id; pinned = true; } draw(); }
 
 let shown = null;
 function review() {
   const c = S.companies.find(x => x.id === company), box = $("review");
-  const key = c ? [c.id, c.draft?.id, c.thread_id, busy[c.id], S.paused].join() : "none";
+  const key = c ? [c.id, c.draft?.id, c.thread_id, busy[c.id], S.paused].join() : "none" + examples;
   if (key === shown) return;             // never redraw under someone who is typing
   shown = key;
-  if (!c) return box.replaceChildren(h("p", {class: "empty"}, "Drafts appear here once a company fits."));
+  if (!c) return box.replaceChildren(...ex("Drafts appear here once a company fits.", h("b", {}, "Customer security checks at Northlane Pay"),
+    h("p", {}, "Hi Priya,"), h("p", {}, "I saw Northlane Pay is hiring a Compliance Analyst."), h("p", {}, "I'd guess retailers ask who can see their payment data before they sign. Sprinto collects that proof automatically. Would you be open to a 30-minute call?")));
   const d = c.draft, sent = !!c.thread_id;
   if (!d) return box.replaceChildren(h("p", {class: "empty"}, "Writing the draft for " + c.name + "…"));
   const e = edits[c.id] ??= {id: d.id, subject: d.subject, text: d.text, open: false};
@@ -110,7 +116,7 @@ function review() {
 // ---------------------------------------------------------------- 3
 function counters() {
   const c = S.counters, items = [["shortlisted", "Shortlisted"], ["icp_fit", "ICP-fit companies"], ["emails_sent", "Emails sent"], ["replies", "Replies received"], ["meetings", "Meetings booked"], ["avg_reply_s", "Average agent reply time"]];
-  $("counters").replaceChildren(...items.map(([k, l]) => h("div", {class: prev[k] !== undefined && prev[k] !== c[k] ? "up" : null}, h("strong", {}, k === "avg_reply_s" ? (c[k] == null ? "-" : Math.round(c[k]) + " s") : c[k]), h("span", {}, l))));
+  $("counters").replaceChildren(...items.map(([k, l]) => h("div", {class: prev[k] !== undefined && prev[k] !== c[k] ? "up" : null}, h("strong", {}, k === "avg_reply_s" ? (c[k] == null ? "-" : Math.round(c[k]) + " s") : c[k]), h("span", {}, l, k === "avg_reply_s" && c[k] == null ? h("small", {class: "later"}, "measured from the first reply") : ""))));
   prev = {...c};
 }
 
@@ -118,7 +124,7 @@ function counters() {
 function convs() {
   $("convs").replaceChildren(...(S.threads.length ? S.threads.map(t => h("button", {class: "conv" + (t.id === thread ? " sel" : ""), onclick: () => { thread = t.id; pinned = true; threadData = null; draw(); }},
     h("span", {}, h("b", {}, t.company), h("small", {}, `${t.contact || "Team"} · ${t.emails} email${t.emails === 1 ? "" : "s"}` + (t.state === "needs_human" ? " · needs you" : t.state === "booked" ? " · booked" : ""))), tag(t.label)))
-    : [h("p", {class: "empty"}, "Conversations start after you send.")]));
+    : ex("Conversations start after you send.", h("div", {class: "conv"}, h("span", {}, h("b", {}, "Northlane Pay"), h("small", {}, "Priya Nair · 3 emails")), tag("interested")))));
 }
 let inflight = false, again = false;
 async function loadThread() {
@@ -129,10 +135,13 @@ async function loadThread() {
   inflight = false; if (again) { again = false; loadThread(); }
 }
 let chainKey = "";
+const exReading = t => ex(t, h("span", {class: "tag big interested"}, "Interested"), h("p", {class: "hint"}, "wants a call · 96% sure"), h("span", {class: "lab"}, "Reason"), h("div", {}, "Agrees to talk and asks for no details first."),
+  h("span", {class: "lab"}, "Exact words that decided it"), h("blockquote", {}, "“let's talk”"), h("p", {class: "hint"}, "Second model: Interested · disagreement 0"));
 function chain() {
   const t = threadData, box = $("chain"), rd = $("reading");
   $("chain-title").textContent = "Full email chain" + (t ? " - " + t.company : "");
-  if (!t) { chainKey = ""; box.replaceChildren(h("p", {class: "empty"}, "Select a conversation.")); rd.replaceChildren(h("p", {class: "empty"}, "The agent's reading appears when a reply arrives.")); return; }
+  if (!t) { chainKey = ""; box.replaceChildren(...ex(S.threads.length ? "Select a conversation." : "The emails appear here after you send.",
+      h("div", {class: "msg in"}, h("header", {}, "Prospect to agent"), h("p", {}, "Sounds good, let's talk.")), h("div", {class: "msg out"}, h("header", {}, "Agent to prospect"), h("p", {}, "Glad to. These times are free: 1. Mon 11:00 am  2. Tue 3:00 pm  3. Wed 10:00 am")))); rd.replaceChildren(...exReading("The agent's reading appears when a reply arrives.")); return; }
   const key = t.id + t.messages.length + t.state + t.owner;
   if (key !== chainKey) {
     chainKey = key;
@@ -146,23 +155,23 @@ function chain() {
     r.flags.length ? h("p", {class: "warn"}, "Flagged for a person: " + r.flags.map(say).join(", ")) : "",
     r.judge ? h("p", {class: "hint"}, `Second model: ${LABEL[r.judge]} · disagreement ${r.disagreement}`) : "",
     h("div", {class: "row"}, h("button", {class: "btn small", onclick: () => post(`/api/threads/${t.id}/owner`, {value: t.owner === "human" ? "agent" : "human"})}, t.owner === "human" ? "Hand back to agent" : "Take over"))]
-    : [h("p", {class: "empty"}, "Waiting for the first reply.")]));
+    : exReading("Waiting for the first reply.")));
 }
 
 // ---------------------------------------------------------------- 6, 7, 8
-function logs() { $("log").replaceChildren(...S.log.map(l => h("li", {class: l.kind}, h("time", {}, l.at), h("i"), h("span", {}, l.text)))); }
+function logs() { $("log").replaceChildren(...S.log.map(l => h("li", {class: l.kind}, h("time", {}, l.at), h("i"), h("span", {}, l.text))), ...(S.log.length ? [] : [h("li", {class: "exli"}, h("div", {}, ex("Every step the agent takes appears here.", ...["Northlane Pay fits the ICP: Series B, 120 staff", "Drafted email for Northlane Pay", "Sent first email to Northlane Pay"].map(t => h("p", {}, t)))))])); }
 function meets() {
-  $("meetings").replaceChildren(S.meetings.length ? h("table", {}, h("thead", {}, h("tr", {}, ["Company", "Time (IST)", "Invite"].map(x => h("th", {}, x)))), h("tbody", {}, S.meetings.map(m => h("tr", {}, h("td", {}, h("b", {}, m.company)), h("td", {}, m.when), h("td", {}, h("span", {class: "tag " + (m.invite === "sent" ? "good" : "bad")}, m.invite === "sent" ? "Sent" : say(m.invite))))))) : h("p", {class: "empty"}, "No meetings booked yet."));
+  $("meetings").replaceChildren(S.meetings.length ? h("table", {}, h("thead", {}, h("tr", {}, ["Company", "Time (IST)", "Invite"].map(x => h("th", {}, x)))), h("tbody", {}, S.meetings.map(m => h("tr", {}, h("td", {}, h("b", {}, m.company)), h("td", {}, m.when), h("td", {}, h("span", {class: "tag " + (m.invite === "sent" ? "good" : "bad")}, m.invite === "sent" ? "Sent" : say(m.invite))))))) : h("div", {}, ex("No meetings booked yet.", h("table", {}, h("thead", {}, h("tr", {}, ["Company", "Time (IST)", "Invite"].map(x => h("th", {}, x)))), h("tbody", {}, h("tr", {}, h("td", {}, h("b", {}, "Northlane Pay")), h("td", {}, "Tue, 3:00 pm"), h("td", {}, h("span", {class: "tag good"}, "Sent"))))))) );
 }
 let scoreKey = "";
 function score() {
   const L = chart === "labels", pts = L ? S.disagreement : S.edits.map(e => ({n: e.n, score: e.score / 100, company: S.companies.find(c => c.id === e.company_id)?.name, cats: e.categories}));
-  const key = chart + JSON.stringify(pts); if (key === scoreKey) return; scoreKey = key;
+  const key = chart + examples + JSON.stringify(pts); if (key === scoreKey) return; scoreKey = key;
   const avg = pts.length ? pts.reduce((a, p) => a + p.score, 0) / pts.length : null;
   $("score").replaceChildren(
     h("div", {class: "seg"}, [["labels", "Reading of replies"], ["edits", "Your edits to drafts"]].map(([k, t]) => h("button", {"aria-pressed": String(chart === k), onclick: () => { chart = k; score(); }}, t))),
     h("div", {}, h("span", {class: "big"}, avg == null ? "-" : avg.toFixed(2)), " ", h("span", {class: "hint"}, pts.length ? `average across ${pts.length} ${L ? "repl" + (pts.length > 1 ? "ies" : "y") : "sent email" + (pts.length > 1 ? "s" : "")}` : L ? "no replies scored yet" : "no emails sent yet")),
-    pts.length ? line(pts, L) : "",
+    ...(pts.length ? [line(pts, L)] : examples ? [ex("", line(L ? EX_SCORES : EX_SCORES.map((p, i) => ({...p, score: [.6, .45, .3, .2, .1, .05][i], cats: []})), L))[1]] : []),
     h("p", {class: "hint"}, L ? "How far an independent second model's reading of each reply differs from the agent's label. 0 = same, 1 = opposite." : "How much your sent version differs from the AI draft. 0 = sent as written, 1 = rewritten. It should fall as the agent learns."),
     pts.length ? h("details", {}, h("summary", {}, "Table"), h("table", {}, h("tbody", {}, pts.map(p => h("tr", {}, h("td", {}, p.n), h("td", {}, p.company || ""), h("td", {}, p.score.toFixed(2)), h("td", {}, tipText(p, L))))))) : "");
 }
@@ -194,14 +203,14 @@ let otherKey = "";
 async function other() {
   const box = $("other"), my = tab; if (my === "Live") return;
   if (my === "Needs you") {
-    const key = my + S.escalations.map(e => e.id); if (key === otherKey && box.childElementCount) return; otherKey = key;
+    const key = my + examples + S.escalations.map(e => e.id); if (key === otherKey && box.childElementCount) return; otherKey = key;
     return box.replaceChildren(...(S.escalations.length ? S.escalations.map(e => {
       const t = S.threads.find(x => x.id === e.thread_id), ta = h("textarea", {rows: 5, value: e.suggestion || "", "aria-label": "Your reply"});
       return card(e.text, h("p", {class: "hint", style: "margin-top:0"}, `${e.at} · ${say(e.kind)}${t ? " · " + t.company : ""}`), t ? ta : "", h("div", {class: "row"},
         t ? h("button", {class: "btn gold", onclick: async x => { x.target.disabled = true; if (await post(`/api/threads/${t.id}/reply`, {text: ta.value})) toast("Sent"); else x.target.disabled = false; }}, "Send reply") : "",
         t ? h("button", {class: "btn", onclick: () => { thread = t.id; pinned = true; threadData = null; tab = "Live"; draw(); }}, "Open conversation") : "",
         h("button", {class: "btn", onclick: () => post(`/api/escalations/${e.id}/resolve`)}, "Mark handled")));
-    }) : [card("Nothing needs you", h("p", {class: "empty"}, "Ambiguous replies, failures and sensitive questions show up here."))]));
+    }) : [card("Nothing needs you", ...ex("Ambiguous replies, failures and sensitive questions show up here.", h("b", {}, "URGENT, call with Northlane Pay started 4 min ago: the prospect is waiting and nobody has joined"), h("p", {}, "You could reply here or open the conversation.")))]));
   }
   otherKey = ""; box.replaceChildren(h("p", {class: "empty"}, "Loading…"));
   const j = await (await fetch("/api/" + {"All companies": "companies", Learning: "learning", Evals: "evals"}[my])).json(); if (tab !== my) return;
@@ -217,6 +226,8 @@ async function other() {
     card("Cases", grid(["ID", "Decision point", "Input", "Expected", "Severity", "Result"], j.cases.map(c => [c.id, c.area, c.input, c.expected, c.severity, h("span", {class: "tag " + (c.status === "pass" ? "good" : c.status === "skip" ? "plain" : "bad"), title: c.detail || ""}, c.status)])))] : [card("Evals", h("p", {class: "empty"}, "No report yet. Run: python -m evals"))]));
 }
 
+const exBtn = () => { $("exbtn").textContent = examples ? "Hide examples" : "Show examples"; };
+$("exbtn").onclick = () => { examples = !examples; try { localStorage.setItem("examples", examples ? "on" : "off"); } catch {} exBtn(); if (S) draw(); }; exBtn();
 $("start").onclick = async () => { $("start").disabled = true; if (!await post("/api/run", {})) $("start").disabled = false; };
 $("paste").onclick = () => { const o = $("pastebox").hidden; $("pastebox").hidden = !o; $("paste").setAttribute("aria-expanded", String(o)); if (o) $("urls").focus(); };
 $("startlist").onclick = async () => { if (!$("urls").value.trim()) return toast("Paste at least one website"); if (await post("/api/run", {urls: $("urls").value})) { $("pastebox").hidden = true; } };
