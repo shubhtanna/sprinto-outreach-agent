@@ -10,6 +10,8 @@ Two words that are easy to mix up:
 """
 from __future__ import annotations
 
+import copy
+
 import threading
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -26,6 +28,7 @@ from app.events import emit, escalate
 from app.icp import decide as icp
 from app.research import fetch as F
 from app.research import investigate as R
+from app.research import verify
 from app.timeutil import utcnow
 
 _run_lock = threading.Lock()
@@ -113,6 +116,9 @@ def research_company(company_id: int, home: F.Page | None = None) -> bool:
             emit("research_failed", f"{c.name}: {inv.note}; flagged for a human", company_id=company_id)
             return False
         d = icp.qualify(ev, c.stage)
+        if d.shortlisted:                              # looks like a fit: now try to prove it is not one
+            verify.verify(ev, c.name, F.domain_of(c.website))
+            d = icp.qualify(ev, c.stage)
         pts, reasons = icp.score(ev, d)
         why, srcs = icp.why_fit(c.name, ev, d)
         ev["sources"], ev["score_reasons"] = srcs, reasons
@@ -260,6 +266,22 @@ def _run(trigger: str, urls: list[str] | None) -> dict:
         _finish(run_id, "failed", stats, f"{type(e).__name__}: {e}")
         emit("run_failed", f"Run failed: {type(e).__name__}: {str(e)[:200]}", trace=traceback.format_exc()[-1500:])
     return {"run_id": run_id, **stats}
+
+
+def recheck_certificates() -> None:
+    """Companies accepted before the certificate check existed get it once, in the background."""
+    with session() as s:
+        todo = [(c.id, c.name, c.website, copy.deepcopy(c.evidence)) for c in s.scalars(select(Company).where(Company.icp_fit.is_(True)))
+                if (c.evidence or {}).get("certified") and not c.evidence["certified"].get("searched")]
+    for cid, name, site, ev in todo:
+        try:
+            verify.verify(ev, name, F.domain_of(site))
+            with session() as s:
+                s.get(Company, cid).evidence = ev
+        except Exception as e:  # noqa: BLE001
+            emit("recheck_failed", f"Could not re-check {name}: {type(e).__name__}", company_id=cid)
+    if todo:
+        recheck()
 
 
 def recheck() -> int:

@@ -54,6 +54,7 @@ TARGETS = {
     "stage": [("careers", r"/(careers|jobs|join|work-with-us|hiring)\b|greenhouse\.io|lever\.co|ashbyhq\.com|workable\.com"),
               ("pricing", r"/(pricing|plans)\b"), ("customers", r"/(customers|case-studies|clients)\b")],
 }
+REAL_SECURITY_PAGE = re.compile(r"^https?://(?:trust|security)\.|^https?://[^/]+/(?:[a-z]{2}(?:-[a-z]{2})?/)?(?:company/|legal/|about/)?(?:security|trust|trust-cent(?:er|re)|compliance|security-and-compliance)/?(?:[?#].*)?$", re.I)
 DEFAULT_PATHS = {"certified": ["/security", "/trust"], "b2b": ["/about"], "stage": ["/careers", "/pricing"]}
 ATS = re.compile(r"(boards\.greenhouse\.io|job-boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com|apply\.workable\.com)/([A-Za-z0-9_.-]+)")
 
@@ -146,6 +147,8 @@ class Investigation:
         out: list[tuple[str, str]] = []
         for kind, pat in TARGETS[q]:
             for href, anchor in self.links:
+                if q == "certified" and not REAL_SECURITY_PAGE.search(href):
+                    continue                           # "stepsecurity.io" or a blog post about security is not a security page
                 if re.search(pat, href, re.I) or re.search(pat.replace(r"/(", r"(").replace(r")\b", r")"), anchor or "", re.I):
                     out.append((href.split("#")[0], kind))
         for path in DEFAULT_PATHS[q]:
@@ -228,15 +231,16 @@ class Investigation:
         if self.ev["compliance_hiring"]["value"] is not True:
             res = search(f'(site:linkedin.com/jobs OR site:wellfound.com OR site:indeed.com) "{self.name}" '
                          f'(compliance OR GRC OR "SOC 2" OR security OR risk)') or []
-            titles, src = [], ""
+            titles, src, links = [], "", {}
             for r in res[:6]:
                 if same_name_only(self.name, r["title"], self.domain) or (not mentions(self.name, r["title"]) and same_name_only(self.name, r["snippet"], self.domain)):
                     src = src or r["link"]
                     t = re.split(r"\s[-|·]\s", r["title"])[0].strip()
                     if 4 < len(t) < 90 and not re.search(r"\bjobs?\b at|\bjobs in\b", t, re.I):
                         titles.append(t)
+                        links.setdefault(E.clean_title(t), r["link"])
             if titles:
-                E.apply_jobs(self.ev, titles, src, authoritative=False)
+                E.apply_jobs(self.ev, titles, src, authoritative=False, links=links)
 
     # ---------------------------------------------------------------- run
     def run(self, home: F.Page | None = None) -> "Investigation":

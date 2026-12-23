@@ -88,7 +88,7 @@ async function why(id) {
   const n = Math.round(w.score), passed = w.checks.filter(c => c.result === "pass").length;
   box.replaceChildren(
     h("header", {}, h("h2", {id: "why-title"}, w.fit ? `Why ${w.name} was picked` : w.status === "manual_review" ? `Why ${w.name} needs a person` : `Why ${w.name} was not picked`), h("button", {class: "btn small", onclick: () => box.close()}, "Close")),
-    h("p", {class: "lead"}, w.fit ? `It passed the basics and shows ${w.signs} real buying signs. Emailed number ${w.rank} of ${w.fits}.`
+    h("p", {class: "lead"}, w.fit ? `It passed the basics and shows ${w.signs} real buying signs. Number ${w.rank} of ${w.fits} in line to be emailed.`
       : w.status === "manual_review" ? "One check could not be answered, so a person decides." : w.reason === "too few buying signs" ? `It matches the basics, but shows only ${w.signs} real buying sign${w.signs === 1 ? "" : "s"}. It needs at least 2.` : `It failed a check: ${w.reason}. Nothing else can make up for that.`),
     h("div", {class: "whygrid"},
       h("section", {}, h("h3", {}, "1. Does it fit?", h("span", {}, `${passed} passed${unknown ? `, ${unknown} not found` : ""}`)), h("ul", {class: "checks"}, w.checks.map(c => h("li", {class: c.result}, h("i", {"aria-hidden": "true"}, {pass: "✓", fail: "✕", unknown: "?"}[c.result]), h("div", {}, h("b", {}, c.name), h("span", {}, c.text)))))),

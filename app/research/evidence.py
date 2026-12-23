@@ -246,7 +246,7 @@ def clean_title(t: str) -> str:
 
 
 def apply_jobs(ev: dict, titles: list[str], url: str, *, authoritative: bool, page_text: str = "",
-               descriptions: list[str] | None = None) -> None:
+               descriptions: list[str] | None = None, links: dict | None = None) -> None:
     if authoritative or len(titles) >= 3:
         cur = ev["stage"]["open_roles"] or 0
         ev["stage"]["open_roles"] = max(cur, len(titles))
@@ -261,7 +261,7 @@ def apply_jobs(ev: dict, titles: list[str], url: str, *, authoritative: bool, pa
             for h in hits:
                 if h not in d["roles"] and len(d["roles"]) < 10:
                     d["roles"].append(h)
-            set_bool(d, True, f"Open role: {hits[0]}", url)
+            set_bool(d, True, f"Open role: {hits[0]}", (links or {}).get(hits[0], url))
         elif authoritative or len(titles) >= 3:
             set_bool(ev[dim], False, f"{len(titles)} open roles checked, none matching", url)
     for desc in descriptions or []:

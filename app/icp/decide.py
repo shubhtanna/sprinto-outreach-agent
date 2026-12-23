@@ -258,10 +258,10 @@ def explain(ev: dict, stage: str | None = None) -> dict:
         (f"About {lo}-{hi} people", *{"within": ("pass", shown), "near_band": ("pass", f"{shown}, close enough to {lo}-{hi}"), "far_outside": ("fail", f"{shown}, too far from {lo}-{hi}"),
                                       "missing": ("unknown", "Size not found. A missing fact is never a reason to reject")}[part]),
         ("Sells software to businesses", *(("pass", "Yes, from its website") if f.b2b else ("fail", "No") if f.b2b is False else ("unknown", "Not clear, so a person decides"))),
-        ("Not certified yet", *(("fail", "Already certified, so it already has what Sprinto sells") if f.certified else ("pass", "Certification work has started but is not finished" if ev["certified"]["status"] == "in_progress" else "Not certified") if f.certified is False else
+        ("Not certified yet", *(("fail", "Already certified, so it already has what Sprinto sells") if f.certified else ("pass", "Certification work has started but is not finished" if ev["certified"]["status"] == "in_progress" else "No certificate on its site, its trust page or Google") if f.certified is not True and (ev["certified"].get("searched") or ev["certified"]["status"] == "in_progress") else
                                 ("unknown", "No certificate found on the pages it read"))),
         ("Not a competitor", *(("fail", "Sells compliance software itself") if f.competitor else ("pass", "No sign of it"))),
-        ("Not already a Sprinto customer", *(("fail", "Its trust page is powered by Sprinto") if f.sprinto_customer else ("pass", "No sign of it"))),
+        ("Not already a Sprinto customer", *(("fail", "Sprinto's own site or its trust page says it is a customer") if f.sprinto_customer else ("pass", "No sign of it"))),
         (f"At least {MIN_SIGNS} proven buying signs", "pass" if len(found) >= MIN_SIGNS else "fail", f"{len(found)} of 7 found")]
     points = []
     for key, (dim, label) in SHOW.items():

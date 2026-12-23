@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -37,6 +38,8 @@ async def lifespan(_app):
     init_db()
     reset_if_asked()
     pipeline.recheck()
+    if settings.serper_api_key and HOSTED:
+        threading.Thread(target=pipeline.recheck_certificates, daemon=True).start()
     worker.start()
     yield
     worker.stop()
