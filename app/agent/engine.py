@@ -42,6 +42,9 @@ _locks: dict[str, threading.Lock] = {}
 _ingest_lock = threading.Lock()
 LEASE = timedelta(seconds=150)
 NO_SLOTS_WITH = {"has_tool", "email_source", "no_budget", "wrong_person", "security_docs", "needs_internal_check", "low_content", "injection_only"}
+AFTER = re.compile(next(rx for s, rx in C.FALLBACK if s == "after_call"), re.I)
+AROUND_CALL = {"cancel", "running_late", "missed_call", "link_problem", "reschedule", "propose_time", "pick_time", "wants_call", "still_on",
+               "waiting_in_call", "start_earlier", "add_person", "change_format", "less_time", "after_call"}
 OBJECTIONS = {"has_tool", "no_budget"}
 
 
@@ -296,7 +299,8 @@ class Ctx:
         co, ct = self.company, self.contact
         src = (ct.source or "") if ct else ""
         where = ("through a business-email lookup service" if "Hunter" in src else "on public web pages")
-        return dict(company=co.name, contact=ct.name if ct else None, title=ct.title if ct else None, why_fit=co.why_fit,
+        return dict(company=co.name, contact=ct.name if ct else None, title=ct.title if ct else None, why_fit=re.sub(r",? ?no SOC 2[^,.]*", "", co.why_fit or ""),   # an absence we saw is not something to tell them
+                   
                     thread_id=self.tid, company_id=self.cid, reply=self.text, history=self.history(),
                     label=r.label if r else "", reason=r.reason if r else "",
                     source_line=f"We came across {co.name} in public funding news and on its website, and found your contact details {where}.",
@@ -311,7 +315,7 @@ def _handle_once(tid: str) -> bool:
         return True
     auto = all(m.kind == "auto" for m in x.new)
     r = C.read(x.text, company=x.company.name, contact=x.contact.name if x.contact else "", auto=auto, state=x.t.state,
-               offered=S.render([s for _, s in x.offered]) or "none", booked=fmt_ist(x.meeting.start) if x.meeting else "no", history=x.history())
+               offered=S.render([s for _, s in x.offered]) or "none", booked=_call_status(x.meeting), history=x.history())
     if r.sub == "unclear" and x.offered:
         kind, n = S.parse_choice(x.text, x.offered)
         if kind == "pick":                             # they named an offered time: code can be sure even if the model isn't
@@ -335,6 +339,15 @@ def _handle_once(tid: str) -> bool:
         t.counters = {**(t.counters or {}), "errors": 0}
     _bg(_second_opinion, x.last.id, x.text, r.label, x.company.name, ours, tid, x.cid)
     return True
+
+
+def _call_status(m) -> str:
+    """'Wed 23 Dec, 3:00 pm IST (starts in 5 minutes)': the same words mean different things before and after a call."""
+    if not m:
+        return "no"
+    mins = round((as_utc(m.start) - utcnow()).total_seconds() / 60)
+    rel = f"starts in {mins} minutes" if 0 <= mins < 180 else f"started {-mins} minutes ago" if -180 < mins < 0 else "already took place" if mins < 0 else "not today"
+    return f"{fmt_ist(m.start)} ({rel}). Now: {fmt_ist(utcnow())}"
 
 
 def _already_answered(x: Ctx) -> bool:
@@ -406,7 +419,7 @@ def act(x: Ctx, r: C.Reading) -> None:
         due = _return_time(r.return_date)
         _state(x, "paused", action="follow_up", at=due)
         return _silent(x, f"automatic reply; will follow up on {fmt_ist(due)}")
-    if r.sub == "confirmation" and x.meeting:
+    if r.sub in ("confirmation", "low_content") and x.meeting and "?" not in x.text:
         _state(x, "booked")
         return _silent(x, "the call is booked and nothing was asked")
 
@@ -418,17 +431,26 @@ def act(x: Ctx, r: C.Reading) -> None:
         _reply(x, W.template("sorry"), "sorry")
         escalate("personal_hardship", f"{name}: the contact is going through something difficult; no more automatic emails", thread_id=x.tid, company_id=x.cid)
         return _state(x, "needs_human")
+    if x.offered and not x.meeting and (r.sub in ("low_content", "confirmation") or r.label == "ambiguous") \
+            and S.parse_choice(x.text, x.offered)[0] in ("pick", "clarify", "none_work"):
+        return _schedule_call(x, r)                    # "any", "3", "none of these work": only make sense next to the times we sent
     if r.label == "ambiguous" and r.sub != "injection_only":
         # Not force-classified: a person decides what happens next. The prospect still gets one short, no-pressure line,
         # because silence after a real reply feels rude. It asks nothing and offers no times.
         if not any(m.kind == "gentle" for m in x.msgs):
-            _reply(x, W.template("gentle"), "gentle")
+            _reply(x, W.template("unsure" if r.sub == "unclear" else "gentle"), "gentle")
         escalate("ambiguous_reply", f"{name}: \"{x.text[:120]}\" could mean yes or no", thread_id=x.tid, company_id=x.cid)
         update_crm(x.cid, "Needs a person", "Ambiguous reply", thread_id=x.tid)
         return _state(x, "needs_human")
 
-    if x.meeting and r.sub in ("cancel", "running_late", "missed_call", "link_problem", "reschedule", "propose_time", "pick_time", "wants_call"):
+    if x.meeting and as_utc(x.meeting.start) < utcnow() and AFTER.search(x.text):
+        r.sub = "after_call"
+    if x.meeting and r.sub in AROUND_CALL:
         return _booked_change(x, r)
+    if not x.meeting and r.sub in AROUND_CALL - {"cancel", "reschedule", "propose_time", "pick_time", "wants_call"}:
+        # they talk about a call we don't have in the diary: say so and offer times, never pretend
+        escalate("unknown_call", f"{name} mentions a call that isn't booked: \"{x.text[:100]}\"", thread_id=x.tid, company_id=x.cid)
+        return _offer(x, W.template("no_call_booked"))
     if r.sub == "cancel":                              # "cancel" with nothing booked is a no
         _state(x, "closed_not_interested", suppressed=True)
         update_crm(x.cid, "Closed - not interested", r.reason, thread_id=x.tid)
@@ -454,7 +476,14 @@ def _converse(x: Ctx, r: C.Reading) -> None:
         _reply(x, W.template("wrong_person", **ctx), "referral")
         return _state(x, "needs_human" if ref else "conversing")
     # "Do you cover HIPAA, and can we do Monday 4pm?": answer AND deal with the time they proposed, in one email
-    want = S.parse_want(x.text) if not x.meeting and r.sub not in NO_SLOTS_WITH else S.Want()
+    if x.offered and r.sub == "low_content":           # a thumbs-up after we sent times: ask which one
+        _reply(x, W.template("clarify"), "clarify", slots="")
+        return _state(x, "slots_offered", nudge="slot_nudge")
+    want = S.Want()
+    if not x.meeting and r.sub not in NO_SLOTS_WITH:
+        kind, val = _time_asked(x, r)
+        named = bool(re.match(r"\W*(?:yes,?\s*|ok,?\s*)?(?:option|slot|number)?\s*#?[1-9]\b(?![:/\d])", x.text, re.I))
+        want = S.Want(exact=dict(x.offered)[val]) if kind == "pick" and named else val if isinstance(val, S.Want) and kind != "disagree" else S.Want()
     if want.exact and S.problem(want.exact, []) is None:
         body, answered = W.answer(r.sub, ctx=ctx, with_slots=True)
         res = B.book(x.tid, want.exact)
@@ -505,11 +534,45 @@ def _offer(x: Ctx, lead: str, want: S.Want | None = None, state: str = "slots_of
     _state(x, state, nudge=None if x.meeting else "slot_nudge")
 
 
+VAGUE = re.compile(r"\b(?:morning|afternoon|evening|lunch|some ?time|any ?time|whenever|flexible|later|early|end of day)\b", re.I)
+CLOCK = re.compile(r"\d{1,2}\s*(?::\d\d|[ap]\.?m|h\b|-?ish|o'?clock|baje)|\b(?:at|around|past|to|by)\s+(?:\d{1,2}|" + "|".join(S.HOUR) + r")\b|\bnoon\b|\bsame time\b", re.I)
+
+
+def _time_asked(x: Ctx, r: C.Reading) -> tuple[str, object]:
+    """Two independent readings of the time: rules in code and the model. An exact time is acted on only if they agree, or if
+    only one of them could read it exactly and the other sees nothing that contradicts it.
+    -> parse_choice's answer, or ("disagree", Want) when the two readings differ."""
+    kind, val = S.parse_choice(x.text, x.offered)
+    ns = set(dict(x.offered))
+    lone = re.match(r"\W*(?:yes|ok(?:ay)?|sure|option|slot|number|let'?s do|\W)*\s*#?(\d{1,2})\b(?!\s*(?:[:./\d]|[ap]\.?m|-?ish|o'?clock|min|baje|h\b|st\b|nd\b|rd\b|th\b|" + "|".join(S.MONTHS) + "))", x.text, re.I)
+    if ns and kind == "unclear" and lone and int(lone.group(1)) not in ns:
+        return "clarify", sorted(ns)                   # "4 works" when we sent three: ask, whatever the model thinks they meant
+    if kind == "unclear" and r.slot in dict(x.offered) and r.confidence >= 0.75:
+        return "pick", r.slot                          # words our rules don't know; the number must still be a real offer
+    rng = isinstance(val, S.Want) and val.days         # "after 15 January", "next year": a range, never one exact time
+    if r.when is None or rng or (VAGUE.search(x.text) and not CLOCK.search(x.text)):
+        return kind, val                               # "Monday after lunch" names no hour, so nobody may pick one for them
+    if kind == "pick":
+        same = as_utc(dict(x.offered)[val]) == r.when
+        named = bool(re.search(r"(?<![\d:/])\b[1-9]\b(?![\d:/])|\b(?:first|second|third|last|any|either)\b", x.text, re.I))
+        return (kind, val) if same or named else ("counter", S.Want(exact=r.when, day=to_ist(r.when).date()))
+    want = val if isinstance(val, S.Want) else S.Want()
+    if want.exact and abs(want.exact - r.when) <= timedelta(minutes=2):
+        return "counter", want                         # "in 10 minutes": same time, only the seconds differ
+    if want.exact:
+        return "disagree", S.Want(exact=r.when, day=to_ist(r.when).date())
+    if want.day and want.day != to_ist(r.when).date():
+        return "disagree", S.Want(exact=r.when, day=to_ist(r.when).date())
+    return "counter", S.Want(exact=r.when, day=to_ist(r.when).date())
+
+
 def _schedule_call(x: Ctx, r: C.Reading) -> None:
     """DP7 Scheduling-branch: picks one | proposes another | unclear | wants a call with no time yet."""
-    kind, val = S.parse_choice(x.text, x.offered)
-    if kind == "unclear" and r.slot in dict(x.offered) and r.confidence >= 0.75:
-        kind, val = "pick", r.slot                     # words our rules don't know; the number must still be a real offer
+    if r.sub == "assistant":
+        return _offer(x, W.template("assistant"))
+    kind, val = _time_asked(x, r)
+    if kind == "disagree":
+        return _offer(x, W.template("agree"), val)
     if kind == "pick":
         return _book(x, dict(x.offered)[val])
     if isinstance(val, S.Want):
@@ -540,8 +603,8 @@ def _turned_down(x: Ctx) -> tuple:
         return tuple(as_utc(a) for (a,) in s.execute(select(SlotOffer.start).where(SlotOffer.thread_id == x.tid)).all())
 
 
-def _book(x: Ctx, start: datetime) -> None:
-    res = B.book(x.tid, start)
+def _book(x: Ctx, start: datetime, notice: int | None = None) -> None:
+    res = B.book(x.tid, start, notice)
     if res.ok:
         body = W.template("moved" if res.status == "moved" else "confirm", when=fmt_ist(start), company=x.company.name,
                           link=f"\n\nJoin here: {res.link}" if res.link else "")
@@ -560,39 +623,89 @@ def _book(x: Ctx, start: datetime) -> None:
 
 
 def _booked_change(x: Ctx, r: C.Reading) -> None:
-    when = fmt_ist(x.meeting.start)
+    """Everything that can happen around a booked call, including the last minutes before it and after it started."""
+    start, when, name = as_utc(x.meeting.start), fmt_ist(x.meeting.start), x.company.name
+    mins = (start - utcnow()).total_seconds() / 60           # minutes until the call; negative once it has started
+    link = f"\n\nJoin here: {x.meeting.link}" if x.meeting.link else ""
+    soon = f"in {max(0, round(mins))} min" if mins >= 0 else f"started {round(-mins)} min ago"
+
+    def urgent(what: str) -> None:
+        escalate("urgent_call", f"URGENT, call with {name} {soon}: {what}", thread_id=x.tid, company_id=x.cid)
+
+    def say(kind: str, state: str = "booked", **kw) -> None:
+        _reply(x, W.template(kind, when=when, link=link, company=name, **kw), "ack")
+        _state(x, state)
+
     if r.sub == "cancel":
         if not B.cancel(x.tid):
             return _state(x, "needs_human")
         _reply(x, W.template("cancelled"), "cancelled")
         update_crm(x.cid, "Needs a person", "Prospect cancelled the call", thread_id=x.tid)
-        escalate("cancelled", f"{x.company.name} cancelled the call on {when}", thread_id=x.tid, company_id=x.cid)
+        escalate("cancelled", f"{name} cancelled the call on {when}" + (f" ({soon})" if abs(mins) < 120 else ""), thread_id=x.tid, company_id=x.cid)
         return _state(x, "needs_human")
+    if r.sub == "waiting_in_call":
+        if mins > 3:
+            return say("too_early")
+        urgent("the prospect is waiting and nobody has joined")
+        return say("waiting")
     if r.sub == "link_problem":
         _reply(x, W.template("link", link_raw=x.meeting.link or "it is in the calendar invite", when=when), "link")
+        if mins < 15:
+            urgent("they can't get into the call; link sent again")
         return _state(x, "booked")
-    if r.sub in ("running_late", "reschedule"):
-        m = re.search(r"\b(?:push|move|delay|start)\b.{0,25}?\b(\d{1,3})\s*min", x.text, re.I)
-        if m and int(m.group(1)) <= 180:
-            return _book(x, as_utc(x.meeting.start) + timedelta(minutes=int(m.group(1))))
-        if r.sub == "running_late":
-            _reply(x, W.template("late"), "ack")
-            escalate("running_late", f"{x.company.name} is running late for {when}", thread_id=x.tid, company_id=x.cid)
-            return _state(x, "booked")
+    if r.sub == "still_on":
+        return say("still_on")
+    if r.sub == "less_time":
+        escalate("less_time", f"{name} has less time for the call on {when}: \"{x.text[:80]}\"", thread_id=x.tid, company_id=x.cid)
+        return say("less_time")
+    if r.sub == "add_person":
+        escalate("extra_attendee", f"{name} is bringing someone to the call on {when}: \"{x.text[:100]}\"", thread_id=x.tid, company_id=x.cid)
+        return say("add_person")
+    if r.sub == "change_format":
+        (urgent if mins < 120 else lambda w: escalate("call_format", f"{name}, call on {when}: {w}", thread_id=x.tid, company_id=x.cid))(
+            f"wants a different format: \"{x.text[:100]}\"")
+        return say("change_format")
+    if r.sub == "after_call" and mins < 0:
+        escalate("after_call", f"{name} wrote after the call: \"{x.text[:120]}\"", thread_id=x.tid, company_id=x.cid)
+        return say("after_call", "needs_human")
+    if r.sub == "start_earlier" and mins < 120:
+        urgent("they would like to start earlier")
+        return say("no_earlier")
+
+    # "push it 15 min", "20 minutes later": move the same call if the diary allows it. Little notice is needed.
+    m = re.search(r"\b(?:push|move|delay|shift|postpone|start)\b.{0,25}?\b(\d{1,3})\s*min|\b(\d{1,3})\s*min(?:ute)?s?\s+(?:later|after)\b", x.text, re.I)
+    if m and r.sub in ("running_late", "reschedule", "propose_time") and mins > -30:
+        by = int(m.group(1) or m.group(2))
+        if by <= 180:
+            return _book(x, start + timedelta(minutes=by), notice=3)
+    if r.sub == "running_late":
+        late = re.search(r"\b(\d{1,3})\s*min", x.text, re.I)
+        urgent(f"running late: \"{x.text[:80]}\"") if mins < 60 else escalate("running_late", f"{name} is running late for {when}", thread_id=x.tid, company_id=x.cid)
+        if late and int(late.group(1)) >= 20:
+            return _offer(x, W.template("very_late"), S.Want(avoid=(*_turned_down(x), start)), "booked")
+        return say("late")
     if r.sub == "missed_call":
-        return _offer(x, W.template("missed"), state="booked")
-    kind, val = S.parse_choice(x.text, x.offered)
+        return _offer(x, W.template("missed"), S.Want(avoid=(*_turned_down(x), start)), state="booked")
+
+    kind, val = _time_asked(x, r)
+    if kind == "disagree":
+        return _offer(x, W.template("agree"), val, "booked")
     if kind == "pick":
         return _book(x, dict(x.offered)[val])
-    if kind == "counter" and val.exact:
-        why = S.problem(val.exact, [])
-        return _book(x, val.exact) if why is None else _offer(x, W.template("alternatives", why=WHY[why]), val, "booked")
-    if r.sub == "wants_call" and kind == "unclear":
-        return _silent(x, "the call is already booked and nothing was asked")
     want = val if isinstance(val, S.Want) else S.Want()
-    want.avoid = (*_turned_down(x), as_utc(x.meeting.start))
-    if re.search(r"\b(?:another|different|other|some other) day\b", x.text, re.I):
-        want.not_day = to_ist(x.meeting.start).date()
+    local = to_ist(start)
+    if want.day and not want.exact and re.search(r"\bsame time\b", x.text, re.I):         # "same time tomorrow?"
+        want.exact = as_utc(datetime.combine(want.day, local.time(), IST))
+    elif want.clock and not (want.day or want.exact or want.days):                       # "can we do 4:30 instead?" = that day
+        want.exact = as_utc(datetime.combine(max(local.date(), to_ist(utcnow()).date()), want.clock, IST))
+    if want.exact:
+        why = S.problem(want.exact, [], notice=15)
+        return _book(x, want.exact, notice=15) if why is None else _offer(x, W.template("alternatives", why=WHY[why]), want, "booked")
+    if r.sub == "wants_call" and kind == "unclear" and mins > -30:
+        return _silent(x, "the call is already booked and nothing was asked")
+    want.avoid = (*_turned_down(x), start)
+    if re.search(r"\b(?:another|different|other|some other) day\b|\b(?:not|can'?t|cannot)\b.{0,20}\btoday\b", x.text, re.I):
+        want.not_day = local.date()
     return _offer(x, W.template("none_work"), want, "booked")
 
 

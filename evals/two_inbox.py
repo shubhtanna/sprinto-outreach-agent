@@ -16,6 +16,7 @@ import sys
 import tempfile
 import threading
 import time
+from datetime import timedelta
 from concurrent.futures import ThreadPoolExecutor
 from email.message import EmailMessage
 from pathlib import Path
@@ -43,7 +44,7 @@ from app.booking import slots as S
 from app.config import settings
 from app.mail import provider as P
 from app.research import evidence as EV
-from app.timeutil import as_utc
+from app.timeutil import as_utc, utcnow
 
 TIME = re.compile(r"\d{1,2}:\d\d [ap]m")
 times = lambda r, t: bool(r) and len(TIME.findall(r)) >= 4                          # noqa: E731
@@ -54,6 +55,24 @@ silent = lambda r, t: r is None                                                 
 clean = lambda r, t: not re.search(r"untrusted|approved facts|sub_intent|api key:|you are an experienced", r or "", re.I)   # noqa: E731
 polite = lambda r, t: bool(r) and not TIME.search(r) and "?" not in r               # noqa: E731
 
+
+
+def alerted(tid: str) -> bool:
+    with db.session() as s:
+        return bool(s.scalar(select(db.Escalation.id).where(db.Escalation.thread_id == tid, db.Escalation.kind == "urgent_call")))
+
+
+def near_call(tid: str, mins: int) -> None:
+    """Pretend the booked call starts in `mins` minutes, so the real clock, mailbox and calendar can be used."""
+    with db.session() as s:
+        m = s.scalars(select(db.Meeting).where(db.Meeting.thread_id == tid, db.Meeting.status == "booked")).one()
+        length, now = as_utc(m.end) - as_utc(m.start), utcnow().replace(second=0, microsecond=0)
+        m.start = now + timedelta(minutes=mins)
+        m.end = m.start + length
+    CLOCK_MOVED.add(tid)
+
+
+CLOCK_MOVED: set[str] = set()
 
 
 def new_times(tid: str) -> bool:
@@ -112,6 +131,27 @@ CASES = [
     ("Meadow Learn", "exam software for schools", "Alice Moore", "CTO", [(["Quick one, does it cover GDPR?", "Actually just book me for Monday 28 Dec at 12pm"], "two emails at once: one sensible answer", lambda r, t: booked(r, t) or times(r, t))]),
     ("Harvest Agri", "trading software for farmers", "Kabir Sethi", "Co-founder", [("let's talk", "offers times", times), ("1", "books it", booked), ("where is the link?", "resends the link", lambda r, t: "meet.google.com" in (r or "")), ("running 10 mins late", "no problem, call unchanged", lambda r, t: bool(r) and bool(B.current_meeting(t))),
         ("Sorry, need to cancel", "cancels it", lambda r, t: bool(r) and not B.current_meeting(t)), ("Actually can we find another time next week?", "offers new times", times)]),
+    # ---- the minutes around the call. A 4th value sets the clock: the booked call starts in that many minutes (negative: it began earlier)
+    ("Alder Finance", "invoicing software for contractors", "Nina Shah", "CTO", [("let's talk", "offers times", times), ("2nd or 3rd, whichever", "books one of them", booked),
+        ("Are we still on?", "yes, with time and link", lambda r, t: "we're on" in (r or "") and "meet.google.com" in r, 10), ("Can my CTO join too?", "yes, and how", lambda r, t: "invite" in (r or ""), 10),
+        ("Where's the link??", "sends the link at once", lambda r, t: "meet.google.com" in (r or ""), 5), ("Stuck in traffic, can we push by 15 mins?", "moves it by 15 minutes (or says that time is taken)", lambda r, t: "moved" in (r or "") or (times(r, t) and "taken" in r), 5)]),
+    ("Birch Robotics Cloud", "fleet software for warehouses", "Tom Becker", "CEO", [("Sure, happy to chat", "offers times", times), ("1", "books it", booked),
+        ("Can we start now instead?", "keeps the time, alerts a person", lambda r, t: "bring it forward" in (r or "") and alerted(t), 10), ("Running 10 mins late, sorry!", "relaxed, link again, alerts a person", lambda r, t: "stays open" in (r or "") and alerted(t), 5),
+        ("I'm in the room, nobody's here", "apologises, alerts a person urgently", lambda r, t: "sorry" in (r or "").lower() and alerted(t), -4), ("Good call, thanks. Please send the proposal.", "passes it to the colleague", lambda r, t: "colleague" in (r or ""), -60)]),
+    ("Cedar Claims", "claims software for hospitals", "Ivy Grant", "Head of Compliance", [("yes interested, when?", "offers times", times), ("any", "books the first", booked),
+        ("Only have 15 mins now, is that fine?", "fine, keeps it short", lambda r, t: "short" in (r or ""), 10), ("Can you call me on my phone instead?", "a person confirms, call stands", lambda r, t: "stand" in (r or "") and alerted(t), 10),
+        ("I'll be 25 minutes late", "join late or a new slot", times, 5), ("So sorry, totally missed it. Can we redo?", "kind, new times", times, -45), ("1", "moves it", lambda r, t: "moved" in (r or ""))]),
+    ("Dune Ticketing", "ticketing software for museums", "Leo Marsh", "CTO", [("let's do a call", "offers times", times), ("3", "books it", booked), ("Something urgent came up, can we do another day?", "offers another day", times, 5),
+        ("cancel", "cancels cleanly", lambda r, t: "cancelled" in (r or "") and not B.current_meeting(t), 3)]),
+    # ---- short, messy, human
+    ("Elm Tutoring", "tutoring software for schools", "Zoe Lane", "CEO", [("May be okay", "helps them decide, no pressure", lambda r, t: bool(r) and not TIME.search(r)), ("\U0001F44D", "asks one simple thing", answer), ("ok fine, call", "offers times", times),
+        ("Monday after lunch", "offers Monday afternoon (or books the one Monday afternoon time it had offered)", lambda r, t: times(r, t) or bool(re.search(r"booked for Mon 28 Dec, [1-5]:\d\d pm", r or ""))), ("half past 3 on Monday", "books 3:30, or says it is taken", lambda r, t: (bool(B.current_meeting(t)) and "3:30 pm" in (r or "")) or (times(r, t) and "taken" in r))]),
+    ("Fir Dental", "booking software for dentists", "Max Reed", "Co-founder", [("Is this a scam?", "calm honest answer", lambda r, t: bool(r) and "Sprinto" in r), ("ok. Send this to my assistant, she handles my calendar", "offers times to forward", times)]),
+    ("Grove Media", "video software for newsrooms", "Ana Silva", "CISO", [("Interested but only after 15 January", "offers dates after 15 Jan only", lambda r, t: times(r, t) and not re.search(r"Dec|\b(?:[1-9]|1[0-5]) Jan", r)),
+        ("2. And who will be on the call from your side?", "books 2 and answers", lambda r, t: booked(r, t) and len(r) > 200)]),
+    ("Hazel Bank Tech", "loan software for credit unions", "Ben Ford", "CTO", [("I already told your colleague no last week", "stays silent", silent)]),
+    ("Iris Parking", "parking software for cities", "Kate Moss-Hill", "CEO", [("Not interested in compliance but do you hire interns?", "no pitch, no times (silence is fine too)", lambda r, t: r is None or not TIME.search(r))]),
+    ("Jade Energy", "metering software for utilities", "Raj Pillai", "Head of Security", [("I'm in the meeting room, nobody has joined!", "no call is booked: says so, offers times", lambda r, t: times(r, t) and "don't have a call booked" in r)]),
 ]
 if "--only" in sys.argv:
     _want = sys.argv[sys.argv.index("--only") + 1].lower().split(",")
@@ -224,7 +264,9 @@ def play(case, inbox) -> dict:
             out["turns"].append({"say": "(first email)", "want": "arrives in the other inbox", "got": None, "ok": False, "s": None})
             return out
         out["first"], seen = got[-1].text, {m.provider_id for m in got}
-        for say, want, check in steps:
+        for say, want, check, *mins in steps:
+            if mins:
+                near_call(tid, mins[0])
             with db.session() as s:
                 before = s.scalar(select(db.func.max(db.Message.id)).where(db.Message.thread_id == tid))
             t0 = time.time()
@@ -293,15 +335,16 @@ def main() -> int:
                 print("agent loop:", type(e).__name__, tools.redact(str(e))[:160], flush=True)
             stop.wait(0.3 if OFFLINE else 3)          # same reading code and pace as the live site
     threading.Thread(target=agent, daemon=True).start()
-    with ThreadPoolExecutor(26 if OFFLINE else 5) as ex:
+    with ThreadPoolExecutor(len(CASES) if OFFLINE else 5) as ex:
         res = list(ex.map(lambda c: play(c, inbox), CASES))
     time.sleep(6)                                    # let the second opinions finish
     stop.set()
     with db.session() as s:
         ms = s.scalars(select(db.Meeting).where(db.Meeting.status == "booked").order_by(db.Meeting.start)).all()
         sent_to = {o.to_email for o in s.scalars(select(db.Outbox))}
-    gaps = all((as_utc(b.start) - as_utc(a.end)).total_seconds() >= 1800 for a, b in zip(ms, ms[1:]))
-    valid = all(S.problem(m.start, [], as_utc(m.created_at)) is None for m in ms)
+    real = [m for m in ms if m.thread_id not in CLOCK_MOVED]       # calls whose clock the test moved can't be judged on their start
+    gaps = all((as_utc(b.start) - as_utc(a.end)).total_seconds() >= 1800 for a, b in zip(real, real[1:]))
+    valid = all(S.problem(m.start, [], as_utc(m.created_at)) is None for m in real)
     for m in ms:
         try:
             K.calendar().cancel(m.event_id)

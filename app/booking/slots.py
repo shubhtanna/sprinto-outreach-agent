@@ -19,12 +19,13 @@ DUR = timedelta(minutes=CALL_MINUTES)
 BUF = timedelta(minutes=BUFFER_MINUTES)
 
 
-def problem(start: datetime, busy: Busy, now: datetime | None = None) -> str | None:
-    """Why this start time can't be booked, or None if it can."""
+def problem(start: datetime, busy: Busy, now: datetime | None = None, notice: int | None = None) -> str | None:
+    """Why this start time can't be booked, or None if it can. `notice` (minutes) is shorter when moving a call that is
+    already in the diary: everyone is ready for it anyway."""
     now = now or utcnow()
     start = as_utc(start)
     s, e = to_ist(start), to_ist(start + DUR)
-    if start < now + timedelta(minutes=settings.min_notice_minutes):
+    if start < now + timedelta(minutes=settings.min_notice_minutes if notice is None else notice):
         return "too_soon"
     if s.weekday() >= 5:
         return "weekend"
@@ -98,6 +99,8 @@ def choose(busy: Busy, want: Want | None = None, n: int = 3, now: datetime | Non
         far = want.day or (want.days[1] if want.days else to_ist(want.exact).date())
         horizon = min(60, max(horizon, (far - to_ist(now).date()).days + 5))
     pool = valid_slots(busy, now, horizon)
+    if len({to_ist(s).date() for s in pool}) < 3:             # a busy week is no reason to send someone away: look further ahead
+        pool = valid_slots(busy, now, max(horizon, 30))
     if want and want.avoid:
         gone = {as_utc(a) for a in want.avoid}
         fresh = [s for s in pool if s not in gone]
@@ -176,9 +179,34 @@ CLOCK_RE = re.compile(r"\b(\d{1,2})[:.](\d{2})\s*(am|pm)?\b|\b(\d{1,2})\s*(am|pm
 NEGATED = re.compile(r"\b(?:(?<!why )not|can'?t|cannot|won'?t|isn'?t|doesn'?t work|no good)\b[^.,;!?\n]*", re.I)
 
 
+HOUR = {w: i for i, w in enumerate("one two three four five six seven eight nine ten eleven twelve".split(), 1)}
+
+
+def _plain_times(t: str) -> str:
+    """Rewrite spoken times and numeric dates so the patterns below see them: 'half past 3' -> 'at 3:30', '28/12' -> '28 dec'."""
+    h = r"(\d{1,2}|" + "|".join(HOUR) + ")"
+    num = lambda x: HOUR.get(x.lower()) or int(x)                       # noqa: E731
+
+    def rel(m):
+        kind, n = m.group(1).lower(), num(m.group(2))
+        hh, mm = (n, 30) if "past" in kind and "half" in kind else (n, 15) if "past" in kind else ((n - 2) % 12 + 1, 45)
+        return f"at {hh + 12 if hh <= 6 else hh}:{mm:02}"
+    t = re.sub(rf"\b(half past|quarter past|quarter to)\s+{h}\b", rel, t, flags=re.I)
+    t = re.sub(rf"\b{h}\s*(?:-?\s*ish\b|o'?\s?clock\b|h\b(?!\w))", lambda m: f"at {num(m.group(1))}", t, flags=re.I)
+    t = re.sub(rf"\b(?:at|around|by)\s+({'|'.join(HOUR)})\b", lambda m: f"at {num(m.group(1))}", t, flags=re.I)
+    names = list(MONTHS)
+
+    def dm(m):
+        a, b = int(m.group(1)), int(m.group(2))
+        d, mo = (b, a) if b > 12 >= a else (a, b)                       # day first, as in India, unless that can't be
+        return f"{d} {names[mo - 1]}" if 1 <= mo <= 12 and 1 <= d <= 31 else m.group(0)
+    return re.sub(r"(?<![\d:.])(\d{1,2})[/.](\d{1,2})(?:[/.]\d{2,4})?(?![\d:])(?!\s*(?:am|pm)\b)", lambda m: dm(m) if "/" in m.group(0) else m.group(0), t)
+
+
 def parse_want(text: str, now: datetime | None = None) -> Want:
     now = now or utcnow()
     today = to_ist(now).date()
+    text = _plain_times(text)
     # "Tuesday doesn't work, Wednesday 3pm?" -> keep Wednesday only
     t = re.sub(r"\b[A-Za-z]+day\b[^.,;!?\n]{0,20}?(?:doesn'?t|does not|won'?t|isn'?t|is not)\b[^.,;!?\n]*", " ", text)
     t = NEGATED.sub(" ", t)
@@ -197,6 +225,9 @@ def parse_want(text: str, now: datetime | None = None) -> Want:
             w.day = d if d >= today - timedelta(days=30) else date(today.year + 1, d.month, d.day)
         except ValueError:
             pass
+        if w.day and re.search(r"\b(?:after|from|not before|post|beyond)\s+(?:the\s+)?" + re.escape(m.group(0)), t, re.I):
+            first = w.day + timedelta(days=0 if re.search(r"\bfrom\s", t, re.I) else 1)
+            w.day, w.days = None, (first, first + timedelta(days=9))     # "after 15 January" is a range, not that day
     elif re.search(r"\bday after tomorrow\b", low):
         w.day = today + timedelta(days=2)
     elif re.search(r"\btomorrow\b|\btmrw\b", low):
@@ -210,6 +241,12 @@ def parse_want(text: str, now: datetime | None = None) -> Want:
             if re.search(r"\bnext\s+" + dm.group(1), low, re.I) and delta < 7 - today.weekday():
                 delta += 7                            # "next Friday" said on a Tuesday = Friday of next week
             w.day = today + timedelta(days=delta)
+        elif re.search(r"\bnext year\b|\bnew year\b", low):
+            jan = date(today.year + 1, 1, 1)
+            w.days = (jan, jan + timedelta(days=10))
+        elif re.search(r"\bnext month\b", low):
+            nm = date(today.year + today.month // 12, today.month % 12 + 1, 1)
+            w.days = (nm, nm + timedelta(days=10))
         elif re.search(r"\bnext week\b", low):
             mon0 = today + timedelta(days=7 - today.weekday())
             w.days = (mon0, mon0 + timedelta(days=4))
@@ -271,6 +308,10 @@ def parse_choice(text: str, offered: list[tuple[int, datetime]], now: datetime |
         nums |= {int(x) for x in re.findall(r"(?<!at )(?<![\d:.])\b([1-9])\s+(?:works|suits|please|is (?:good|fine|great|perfect))\b", low)}
         if re.search(r"\blast one\b", low) and offered:
             nums.add(max(ns))
+        out = {int(x) for x in re.findall(r"\b(?:not|except|but not|neither|nor)\s+(?:option |slot |number )?([1-9])\b", low)}
+        if out and offered:                            # "not 1, not 2" leaves 3
+            left = sorted(ns - out)
+            return ("pick", left[0]) if len(left) == 1 else ("clarify", left or sorted(ns))
         if len(nums) == 1:
             n = nums.pop()
             if n not in ns:
@@ -295,7 +336,7 @@ def parse_choice(text: str, offered: list[tuple[int, datetime]], now: datetime |
         return "counter", want
     if none_work:
         return "none_work", want
-    if offered and re.search(r"\b(?:any|either|all) (?:of (?:them|these|those) )?(?:works?|is fine|are fine|is good|time)\b|"
+    if offered and re.search(r"^\W*(?:any|either|whichever|anything|you (?:pick|choose|decide))\W*$|\b(?:any|either|all) (?:of (?:them|these|those) )?(?:works?|is fine|are fine|is good|time)\b|"
                              r"\bwhatever (?:works|suits)\b|\byou (?:pick|choose)\b", low):
         return "pick", min(ns)
     return "unclear", None

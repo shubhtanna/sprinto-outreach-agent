@@ -112,7 +112,7 @@ def snapshot() -> dict:
         latency = s.scalar(select(func.avg(Message.reply_latency_s)).where(Message.reply_latency_s.is_not(None)))
         meetings = s.execute(select(Meeting, Company.name).join(Company, Company.id == Meeting.company_id)
                              .where(Meeting.status == "booked").order_by(Meeting.start)).all()
-        esc = s.scalars(select(Escalation).where(Escalation.status == "open").order_by(Escalation.id.desc()).limit(30)).all()
+        esc = s.scalars(select(Escalation).where(Escalation.status == "open").order_by((Escalation.kind == "urgent_call").desc(), Escalation.id.desc()).limit(30)).all()
         log = s.scalars(select(Event).where(Event.kind.not_in(["source"])).order_by(Event.id.desc()).limit(80)).all()
         counters = {
             "shortlisted": n(select(func.count()).select_from(Company).where(Company.shortlisted.is_(True))),

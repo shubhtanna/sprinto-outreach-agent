@@ -88,7 +88,7 @@ def current_meeting(thread_id: str) -> Meeting | None:
         return s.scalar(select(Meeting).where(Meeting.thread_id == thread_id, Meeting.status == "booked").order_by(Meeting.id.desc()))
 
 
-def book(thread_id: str, start: datetime) -> Booked:
+def book(thread_id: str, start: datetime, notice: int | None = None) -> Booked:
     start = as_utc(start)
     with session() as s:
         t = s.get(Thread, thread_id)
@@ -98,7 +98,7 @@ def book(thread_id: str, start: datetime) -> Booked:
         if existing and as_utc(existing.start) == start:
             return Booked("booked", start, existing.link)
         try:
-            why = S.problem(start, busy_for(thread_id, company.id, existing.id if existing else None))
+            why = S.problem(start, busy_for(thread_id, company.id, existing.id if existing else None), notice=notice)
         except CalendarDown as e:
             return Booked("calendar_down", why=str(e))
         if why:

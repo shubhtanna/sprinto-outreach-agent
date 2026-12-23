@@ -75,3 +75,18 @@ def test_saturday_11am_gets_11am_on_the_nearest_weekdays_and_another_day_means_a
     assert [(to_ist(x).day, to_ist(x).hour) for x in got] == [(24, 11), (28, 11), (29, 11)]
     got = S.choose([], S.Want(not_day=to_ist(ist(24, 11)).date()), now=as_utc(NOW))
     assert len(got) == 3 and 24 not in {to_ist(x).day for x in got}
+
+
+@pytest.mark.parametrize("text,when", [
+    ("half past 3 on Monday", ist(28, 15, 30)), ("Monday 3-ish", ist(28, 15)), ("Monday quarter to five", ist(28, 16, 45)), ("28/12 at 15:00", ist(28, 15)),
+    ("Monday at eleven", ist(28, 11)), ("29 Dec 2 o'clock", ist(29, 14)), ("12/28 at 3pm", ist(28, 15)), ("30/12, quarter past two", ist(30, 14, 15))])
+def test_spoken_times(text, when):
+    w = S.parse_want(text, as_utc(NOW))
+    assert w.exact == when, w
+
+
+def test_ranges_and_exclusions():
+    d = lambda t: S.parse_want(t, as_utc(NOW)).days      # noqa: E731
+    assert d("only after 15 January")[0].isoformat() == "2027-01-16" and d("next year")[0].year == 2027 and d("next month")[0].month == 1
+    assert all(to_ist(x).date().isoformat() > "2027-01-15" for x in S.choose([], S.parse_want("after 15 January", as_utc(NOW)), now=as_utc(NOW)))
+    assert S.parse_choice("not 1, not 2", OFFER, as_utc(NOW)) == ("pick", 3) and S.parse_choice("not 1", OFFER, as_utc(NOW)) == ("clarify", [2, 3])

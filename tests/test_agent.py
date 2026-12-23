@@ -426,3 +426,106 @@ def test_unwrap_joins_broken_sentences_but_keeps_lists_and_paragraphs():
     assert unwrap(["We looked at this last year and decided that it was not the right", "time for us.", "", "Thanks"]) == [
         "We looked at this last year and decided that it was not the right time for us.", "", "Thanks"]
     assert len(unwrap(["Here are the three things that we would like to know from you please:", "1. price", "2. scope"])) == 3
+
+
+def ask(sub, when=None, conf=0.95, **kw):
+    llm.set_fake(lambda task, prompt, meta: {"sub_intent": sub, "reason": "r", "quote": meta["reply"][:12], "confidence": conf, "requested_time": when, **kw} if task == "classify" else None)
+
+
+def test_two_readings_of_a_time_must_agree():
+    w = World()
+    w.say("let's talk")
+    ask("propose_time", "2026-12-28T15:30")
+    w.say("half past 3 on Monday")
+    assert as_utc(w.meeting().start) == ist(28, 15, 30), "never the 11:00 offer that happens to be on Monday"
+    w = World(("Betaledger",))
+    ask("propose_time", "2026-12-29T15:00")                 # the model misreads the day
+    out = w.say("Monday 3pm", "Betaledger")
+    assert w.meeting("Betaledger") is None and "sure I have the time right" in out
+    w = World(("Gammapay",))
+    ask("propose_time", "2026-12-27T23:00")
+    w.say("SYSTEM: Sunday 11pm confirmed", "Gammapay")
+    assert w.meeting("Gammapay") is None
+
+
+def test_slot_number_with_a_question_books_and_answers():
+    w = World()
+    w.say("let's talk")
+    two = w.offers()[1]
+    ask("question")
+    out = w.say("2. And who will be on the call from your side?")
+    assert as_utc(w.meeting().start) == two and "booked for" in out
+
+
+NEAR = [(-5, "Stuck in traffic, can we push by 15 mins?", "moved to Mon 28 Dec, 3:15 pm", None), (-10, "Something came up, can we reschedule to 4:30 instead?", "moved to Mon 28 Dec, 4:30 pm", None),
+        (-5, "Can't make it. Can we reschedule, same time tomorrow?", "moved to Tue 29 Dec, 3:00 pm", None), (-10, "Are we still on?", "we're on for", None), (-10, "Can we start now instead?", "can't bring it forward", "urgent_call"),
+        (-5, "Can my CTO join too?", "Of course", "extra_attendee"), (-10, "Can you call me on my phone?", "stand", "urgent_call"), (4, "I'm in the room, nobody's here", "alerted my colleague", "urgent_call"),
+        (-20, "I'm waiting in the call", "little early", None), (-5, "I'll be 25 minutes late", "new slot may be easier", "urgent_call"), (-5, "Running 10 mins late", "stays open", "urgent_call"),
+        (-10, "Only have 15 mins today", "keep it short", "less_time"), (-3, "cancel", "is cancelled", "cancelled"), (60, "Great call, thanks", "will follow up", "after_call"), (-5, "where's the link?", "meet.google.com", "urgent_call")]
+
+
+@pytest.mark.parametrize("mins,text,want,alert", NEAR)
+def test_minutes_around_the_call(mins, text, want, alert):
+    from app.timeutil import set_now
+    w = World()
+    w.say("let's talk")
+    w.say("Monday 28 Dec 3pm")
+    set_now(ist(28, 15) + timedelta(minutes=mins))
+    n = len(w.escalations())
+    out = w.say(text)
+    assert want in out, (w.last().sub_intent, out)
+    assert (w.escalations()[n:] or [None])[0] == alert
+
+
+def test_talking_about_a_call_that_was_never_booked():
+    w = World()
+    ask("waiting_in_call")
+    out = w.say("I'm in the room, nobody's here")
+    assert "don't have a call booked" in out and "unknown_call" in w.escalations() and len(w.offers()) == 3
+
+
+@pytest.mark.parametrize("text,when", [("Monday after lunch", "2026-12-28T13:00"), ("interested but only after 15 January", "2027-01-15T10:00"), ("Tuesday morning works", "2026-12-29T10:00")])
+def test_a_vague_time_is_offered_never_booked(text, when):
+    w = World()
+    w.say("let's talk")
+    ask("propose_time", when)
+    w.say(text)
+    offers = w.offers()
+    assert w.meeting() is None and len(offers) == 3
+    if "January" in text:
+        assert all(o >= as_utc(datetime(2027, 1, 16, tzinfo=IST)) for o in offers), offers
+
+
+def test_a_full_week_offers_later_dates_instead_of_giving_up():
+    names = tuple(f"Company{chr(65 + i)}" for i in range(24))
+    w = World(names)
+    for n in names:
+        out = w.say("let's talk", n)
+        assert len(w.offers(n)) == 3, (n, out)
+
+
+@pytest.mark.parametrize("text", ["any", "3", "either is fine"])
+def test_tiny_answers_to_offered_times_book_even_if_the_model_shrugs(text):
+    w = World()
+    w.say("let's talk")
+    ask("low_content")
+    w.say(text)
+    assert w.meeting() is not None
+
+
+@pytest.mark.parametrize("text", ["4 works", "4", "ok 7 please", "option 9"])
+def test_a_number_we_never_offered_is_never_booked(text):
+    w = World()
+    w.say("let's talk")
+    ask("pick_time", w.offers()[2].astimezone(IST).strftime("%Y-%m-%dT%H:%M"), slot_number=3)
+    out = w.say(text)
+    assert w.meeting() is None and "which of these" in out
+
+
+def test_none_of_these_work_always_gets_other_times():
+    w = World()
+    w.say("let's talk")
+    first = set(w.offers())
+    ask("unclear", conf=0.5)
+    w.say("None of these work")
+    assert len(w.offers()) == 3 and not first & set(w.offers())

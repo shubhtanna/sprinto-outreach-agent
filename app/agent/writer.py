@@ -49,7 +49,7 @@ TEMPLATES = {
     "are_you_a_bot": "Yes, I'm an AI assistant working with Sprinto's growth team. A person approved the first email and can step in "
                      "at any point.",
     "email_source": "Fair question. {source_line} If you'd rather not hear from us, say so and I'll stop.",
-    "wrong_person": "Thanks for pointing me in the right direction. {referral_line}",
+    "wrong_person": "Thanks for letting me know. {referral_line}",
     "injection_only": "I can only help with questions about Sprinto and {company}'s compliance work here. If there's something there I can answer, just ask.",
     "repeat_objection": "Understood. I'll leave it there and won't push further. If things change, just reply to this email.",
     "wants_call": "Glad to. These times are free for a 30-minute call:",
@@ -63,10 +63,26 @@ TEMPLATES = {
     "calendar_down": "Glad you're up for it. I'm checking the calendar and will send you times shortly.",
     "no_slots": "Glad you're up for it. The calendar is full right now, so a colleague will reply here with times.",
     "cancelled": "Thanks for letting me know, the call is cancelled. If you'd like another time later, just reply here.",
-    "late": "No problem, thanks for the heads-up. See you when you join.",
+    "late": "No problem, thanks for the heads-up. The call stays open, so join whenever you're ready.{link}",
+    "very_late": "No problem. With that little time left, a new slot may be easier. If you'd still rather join late today, that's fine too. "
+                 "Otherwise:",
+    "still_on": "Yes, we're on for {when}.{link}",
+    "waiting": "I'm sorry you're waiting. I've alerted my colleague to join right now.{link}\n\nIf nobody is there in the next few minutes, "
+               "reply here with a time that suits you and I'll set it up straight away.",
+    "too_early": "You're a little early: the call starts at {when}, and someone will join you then.{link}",
+    "no_earlier": "I can't bring it forward at such short notice, so the call stays at {when}.{link}",
+    "add_person": "Of course. Forward them the calendar invite or share the link.{link}\n\nThe call is on {when}.",
+    "less_time": "That's fine, we'll keep it short and start with what matters most to you. Speak at {when}.{link}",
+    "change_format": "Thanks, I've passed that to the colleague who is taking the call, and they'll confirm. Until then, {when} and the link "
+                     "below still stand.{link}",
+    "no_call_booked": "I don't have a call booked for us yet, sorry for the confusion. These times are free for 30 minutes:",
+    "after_call": "Glad we got to speak. I've passed this to the colleague from the call, who will follow up here.",
     "missed": "No worries. Here are some new times:",
     "link": "Here is the link again: {link_raw}\n\nThe call is on {when}.",
     "sorry": "I'm very sorry to hear that. Please don't give this another thought. I won't write again unless you do.",
+    "unsure": "No pressure either way. Would a two-line summary help you decide, or is it easier if I leave it with you for now?",
+    "assistant": "Of course. Please forward this to them, or send me their address and I'll arrange it directly. These times are free for 30 minutes:",
+    "agree": "Just to be sure I have the time right, here are the closest free times to what you asked for:",
     "gentle": "No rush at all, I'll leave it with you. If a customer asks for SOC 2 or ISO 27001 before then, just reply here and "
               "we'll pick it up from there.",
     "nudge": "Are you still up for a 30-minute call? Here are fresh times:",
@@ -100,6 +116,7 @@ Rules:
 - Never write: streamline, seamless, robust, solution, leverage, "simplify your journey", "happy to help".
 - {ask_rule}
 - If the approved facts don't answer their question, say honestly that you'll check with the team, and set "answered" to false.
+- Never tell them what they lack or haven't done (such as "you haven't finished SOC 2"): you don't know that.
 - Never write a date, weekday or clock time. Never state a price, discount, customer name, guarantee or timeline.
 - Only numbers that appear in the approved facts or the conversation. No greeting, no sign-off, no links, no emojis, no exclamation marks.
 - 20 to 90 words. At most one question.
