@@ -16,6 +16,19 @@ STATS = {"queries": 0}
 _ddg = {"fails": 0}             # the free fallback often blocks servers: after 3 failures in a row, stop waiting for it
 
 
+def real_link(url: str) -> str:
+    """Some results carry a temporary google.com/goto link. Follow it one step to the page itself; "" if it doesn't lead anywhere."""
+    if not re.match(r"https?://(?:www\.)?google\.[a-z.]+/(?:goto|url)\b", url):
+        return url
+    try:
+        with httpx.Client(timeout=6, transport=F.TRANSPORT, headers={"User-Agent": F.UA}, follow_redirects=False) as c:
+            r = c.get(url)
+        to = r.headers.get("location") or (re.search(r"""(?:url=|href=|replace\()["']?(https?://(?!(?:www\.)?google\.)[^"'>\s)]+)""", r.text) or [None, ""])[1]
+        return to if to.startswith("http") and not re.match(r"https?://[^/]*google\.", to) else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 def search(query: str, n: int = 6) -> list[dict] | None:
     if query in _cache:
         return _cache[query]
@@ -29,8 +42,9 @@ def search(query: str, n: int = 6) -> list[dict] | None:
                            json={"q": query, "num": n})
             if r.status_code == 200:
                 costs.record("serper", "serper")
-                out = [{"title": x.get("title", ""), "link": x.get("link", ""), "snippet": x.get("snippet", ""), "date": x.get("date", "")}
+                out = [{"title": x.get("title", ""), "link": real_link(x.get("link", "")), "snippet": x.get("snippet", ""), "date": x.get("date", "")}
                        for x in r.json().get("organic", [])[:n]]
+                out = [x for x in out if x["link"]]          # nothing can be cited without a page behind it
         except Exception:
             out = None
     if out is None and _ddg["fails"] < 3:

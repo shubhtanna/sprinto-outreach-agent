@@ -301,6 +301,21 @@ def recheck_certificates() -> None:
         recheck()
     _second_look_at_old_ones()
     _fix_job_links()
+    _reopen_wrongly_certified()
+
+
+def _reopen_wrongly_certified() -> None:
+    """Companies dropped as "already certified" whose own proof names neither SOC 2 nor ISO 27001 are read again."""
+    with session() as s:
+        ids = [c.id for c in s.scalars(select(Company).where(Company.reason == icp.REASON_CERTIFIED)) if not (c.evidence or {}).get("reopened")
+               and not any(verify.CERT.search(x.get("text") or "") for x in (c.evidence or {}).get("certified", {}).get("evidence", []))]
+    for cid in ids:
+        research_company(cid)
+        with session() as s:
+            c = s.get(Company, cid)
+            c.evidence = {**(c.evidence or {}), "reopened": True}
+    if ids:
+        _rank()
 
 
 def _fix_job_links() -> None:
@@ -351,12 +366,12 @@ def recheck() -> int:
     """After a rule change: judge the companies already found by today's rules, from the evidence already stored. No new reading."""
     out = []
     with session() as s:
-        for c in s.scalars(select(Company).where(Company.icp_fit.is_(True))):
+        for c in s.scalars(select(Company)):
             if not (c.evidence or {}).get("certified"):
                 continue
             d = icp.qualify(c.evidence, c.stage)
             c.score = icp.score(c.evidence, d)[0]
-            if not d.shortlisted:
+            if c.icp_fit and not d.shortlisted:
                 c.icp_fit, c.status, c.reason, c.reasoning = False, d.status, d.reason, d.reasoning
                 out.append((c.id, c.name, d.reason))
     for cid, name, reason in out:

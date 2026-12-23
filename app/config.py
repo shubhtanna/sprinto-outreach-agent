@@ -87,7 +87,7 @@ class Settings:
     # behaviour
     shortlist_size: int = field(default_factory=lambda: _i("SHORTLIST_SIZE", 10))
     min_icp_fit: int = field(default_factory=lambda: _i("MIN_ICP_FIT", 3))
-    max_requal_passes: int = field(default_factory=lambda: _i("MAX_REQUAL_PASSES", 3))
+    max_requal_passes: int = field(default_factory=lambda: _i("MAX_REQUAL_PASSES", 6))
     news_lookback_days: int = field(default_factory=lambda: _i("NEWS_LOOKBACK_DAYS", 14))
     poll_seconds: int = field(default_factory=lambda: _i("POLL_SECONDS", 3))
     schedule_enabled: bool = field(default_factory=lambda: _b("SCHEDULE_ENABLED", True))

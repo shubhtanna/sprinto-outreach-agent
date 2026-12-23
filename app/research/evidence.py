@@ -127,8 +127,14 @@ def set_bool(dim: dict, value, text, url) -> None:
 _RANK = {None: 0, "not_mentioned": 1, "in_progress": 2, "certified": 3}
 
 
+CORE = {"SOC 2", "ISO 27001"}
+
+
 def merge_certification(ev: dict, status: str | None, frameworks: list[str], text: str | None, url: str) -> None:
+    """Only SOC 2 or ISO 27001 means "already has what Sprinto sells". A company with just GDPR, HIPAA or card security still needs them."""
     c = ev["certified"]
+    if status == "certified" and frameworks and not CORE & set(frameworks):
+        status = "not_mentioned"
     for f in frameworks:
         if f not in c["frameworks"]:
             c["frameworks"].append(f)

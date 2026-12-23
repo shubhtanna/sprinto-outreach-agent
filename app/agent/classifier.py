@@ -171,6 +171,7 @@ def read(text: str, *, company: str, contact: str = "", state: str = "awaiting_r
             history=llm.wrap_untrusted("CONVERSATION", history[-4000:]), reply=llm.wrap_untrusted("NEW REPLY", clean[:4000])),
             temperature=0, validate=_valid, model=model, meta={"reply": clean, "state": state, "company": company})
         m2 = _from_model(o, clean) if o else fallback(clean, state)
+        m2 = _sane(m2, clean)
         if soft and not (o and m2.label in ("interested", "needs_more_info") and m2.confidence >= 0.8):
             m2 = soft                                  # any doubt: the opt-out wins
         r = m2
@@ -179,6 +180,23 @@ def read(text: str, *, company: str, contact: str = "", state: str = "awaiting_r
     for sub, flag in (("pricing", "pricing"), ("security_docs", "security_docs"), ("are_you_a_bot", "asks_if_bot")):
         if r.sub == sub and flag not in r.flags:
             r.flags.append(flag)
+    return r
+
+
+BARE_TIME = re.compile(r"(?:\W|\d|\b(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?\b|\b(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\b|"
+                       r"\b(?:today|tomorrow|kal|aaj|next|this|coming|at|on|around|by|am|pm|a\.m|p\.m|ist|noon|baje|o'?clock|st|nd|rd|th|morning|afternoon|evening|works?|ok(?:ay)?|good|fine|please|pls|then|let'?s|do|how|about|maybe|what|is|for|me|the|of|ko)\b|(?<=\d)(?:am|pm|st|nd|rd|th|h)\b)+", re.I)
+HAS_TIME = re.compile(r"\d\s*(?:[:.]\s*\d\d|[ap]\.?m|baje|o'?clock)|\bnoon\b", re.I)
+AWAY = re.compile(r"\b(?:away|leave|vacation|holidays?|travel\w*|offsite|office|back|return\w*|until|till|unavailable|unreachable|not available|limited access|auto\w*|abwesen\w*|urlaub|cong[eé]s?|absent\w*|vacaciones|chutti|bahar)\b", re.I)
+TIME_SUBS = {"propose_time", "pick_time", "reschedule", "wants_call"}
+
+
+def _sane(r: Reading, text: str) -> Reading:
+    """Two things code knows better than the model. A message that is only a day and a time ("Monday 5:30pm") proposes that time; and it is
+    not an out-of-office reply unless it says the person is away. The model got this wrong about 1 time in 15, and the agent went silent."""
+    if r.sub not in TIME_SUBS and HAS_TIME.search(text) and BARE_TIME.fullmatch(text.strip()):
+        r.label, r.sub, r.reason, r.quote, r.return_date, r.confidence = "interested", "propose_time", "Names a time for a call.", text.strip()[:120], None, max(r.confidence, 0.9)
+    elif r.sub == "out_of_office" and not AWAY.search(text):
+        r.label, r.sub, r.reason, r.return_date = "ambiguous", "unclear", "Not clear what they mean.", None
     return r
 
 

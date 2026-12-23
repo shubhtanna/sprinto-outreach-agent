@@ -76,3 +76,19 @@ def test_old_news_and_other_companies_are_not_read(monkeypatch):
     monkeypatch.setattr(L.S, "search", lambda q, n=6: [{"title": "Acme signs a bank", "link": "https://n.example/1", "snippet": "", "date": "Mar 3, 2019"},
                                                        {"title": "Acme Security signs a bank", "link": "https://n.example/2", "snippet": ""}, {"title": "Acme signs a bank", "link": "https://n.example/3", "snippet": ""}])
     assert [d["url"] for d in L._sources("Acme", "acme.com", "")] == ["https://n.example/3"]
+
+
+def test_only_soc2_or_iso_means_already_certified():
+    ev = low()
+    E.merge_certification(ev, "certified", ["PCI DSS"], "Payment card data security", "https://acme.com")
+    assert icp.qualify(ev).reason != "already certified"
+    E.merge_certification(ev, "certified", ["GDPR", "SOC 2"], "SOC 2 certified", "https://acme.com")
+    assert icp.qualify(ev).reason == "already certified"
+
+
+def test_temporary_google_links_are_resolved(monkeypatch):
+    import httpx
+    from app.research import search as S
+    monkeypatch.setattr(S.F, "TRANSPORT", httpx.MockTransport(lambda r: httpx.Response(302, headers={"location": "https://news.example/a"}) if "good" in str(r.url) else httpx.Response(200, text="<a href='/x'>no</a>")))
+    assert S.real_link("https://www.google.com/goto?url=good") == "https://news.example/a"
+    assert S.real_link("https://www.google.com/goto?url=bad") == "" and S.real_link("https://acme.com/x") == "https://acme.com/x"
