@@ -118,19 +118,7 @@ function counters() {
   const c = S.counters, items = [["shortlisted", "Shortlisted"], ["icp_fit", "ICP-fit companies"], ["emails_sent", "Emails sent"], ["replies", "Replies received"], ["meetings", "Meetings booked"], ["avg_reply_s", "Average agent reply time"]];
   $("counters").replaceChildren(...items.map(([k, l]) => h("div", {class: prev[k] !== undefined && prev[k] !== c[k] ? "up" : null}, h("strong", {}, k === "avg_reply_s" ? (c[k] == null ? "-" : Math.round(c[k]) + " s") : c[k]), h("span", {}, l, k === "avg_reply_s" && c[k] == null ? h("small", {class: "later"}, "measured from the first reply") : ""))));
   prev = {...c};
-  cost();
 }
-let costKey = "";
-const rs = v => "₹" + (v >= 100 ? Math.round(v) : v.toFixed(2));
-const SVC = {serper: "Serper searches", hunter: "Hunter lookups"};
-function cost() {
-  const c = S.cost, key = JSON.stringify(c) + S.running; if (key === costKey) return; costKey = key;
-  const open = $("cost").querySelector("details")?.open, per = [["per_fit", "per ICP-fit company"], ["per_conversation", "per conversation"], ["per_meeting", "per meeting booked"]].filter(([k]) => c[k] != null && !S.running);
-  $("cost").replaceChildren(h("details", {open}, h("summary", {}, h("b", {}, c.total ? "Cost so far " + rs(c.total) : S.companies.length ? "Cost: counting starts with the next run" : "Cost so far ₹0"), per.map(([k, t]) => h("span", {}, rs(c[k]) + " " + t)), c.total && !c.whole ? h("span", {}, "earlier runs were not counted") : ""),
-    c.steps.length ? h("div", {class: "two"}, h("table", {}, h("tbody", {}, c.steps.map(x => h("tr", {}, h("td", {}, x.step), h("td", {}, rs(x.inr)))))), h("table", {}, h("tbody", {}, c.services.map(x => h("tr", {}, h("td", {}, SVC[x.service] || x.service), h("td", {}, x.calls + (x.calls === 1 ? " call" : " calls")), h("td", {}, c.unpriced.includes(x.service) ? "price unknown" : rs(x.inr))))))) : "",
-    h("p", {class: "hint"}, `Every paid AI, search and contact call at list price, $1 = ₹${c.usd_inr}. Free credits make the real bill lower. Hosting is not included; Gmail and Calendar are free.`)));
-}
-
 // ---------------------------------------------------------------- who handled each reply
 const LANES = [["alone", "Agent, alone", "The meaning is clear, nothing is sensitive, and the approved facts and calendar rules cover it."],
   ["told", "Agent, and it told you", "It did its part, but you should know: pricing, security documents, a trick, or a question outside the approved facts."],

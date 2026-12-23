@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text as sql
 
-from app import costs, handover, llm, pipeline, worker
+from app import handover, llm, pipeline, worker
 from app.agent import engine
 from app.config import ROOT, settings
 from app.constants import RECIPIENT
@@ -135,8 +135,8 @@ def snapshot() -> dict:
                                   None if settings.hunter_api_key else "Hunter is not connected: contacts come only from company websites and search",
                                   "No DATABASE_URL: data will be lost at the next deploy" if HOSTED and settings.database_url.startswith("sqlite") else None) if m],
             "paused": bool(get_setting("paused", False)), "running": pipeline.is_running(),
-            "run": {"status": run.status, "stats": run.stats, "error": run.error} if run else None,
-            "decisions": handover.decisions(s), "counters": counters, "cost": costs.summary(), "companies": companies,
+            "run": {"status": run.status, "stats": {k: v for k, v in (run.stats or {}).items() if k != "cost_inr"}, "error": run.error} if run else None,
+            "decisions": handover.decisions(s), "counters": counters, "companies": companies,
             "threads": [{"id": t.id, "company": nm, "contact": cn, "label": t.label, "state": t.state, "owner": t.owner, "emails": counts.get(t.id, 0)}
                         for t, nm, cn in rows],
             "log": [{"at": _clock(e.at), "kind": e.kind, "text": e.message} for e in log],

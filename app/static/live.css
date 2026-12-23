@@ -80,15 +80,15 @@ details{margin-top:8px;font-size:13.5px}summary{cursor:pointer;color:var(--ink2)
 .later{display:block;font-size:12.5px;opacity:.8}#exbtn{margin-left:auto}
 #log li.exli{display:block;border:0}
 
-#cost{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}#cost summary{cursor:pointer;font-size:15px}#cost summary span{color:var(--mute);margin-left:18px;font-size:14px}#cost .two{margin-top:10px}#cost td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+
 
 /* One colour rule: blue is the agent, orange is you. */
 .legend{display:flex;gap:16px;font-size:13.5px;font-weight:600}.legend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px;background:var(--ag)}.legend .yo::before{background:var(--gold)}
 h2 b,.steps b{background:var(--ink)}#fits tr.sel{background:var(--gold-bg)}.conv.sel{border-color:var(--ag);background:var(--ag-bg)}blockquote{border-color:var(--ag)}#bar i{background:var(--ag)}
 .steps li{background:#fff;color:var(--ink);border:1px solid var(--line)}.steps li span{color:var(--mute)}
 .a2{border:2px solid var(--gold)}.a1,.a2{height:560px}
-.a3{background:var(--ink);border-color:var(--ink);color:#fff}.a3 h2 b{background:#fff;color:var(--ink)}#counters div{border-color:#343948}#counters strong{font-size:46px;letter-spacing:-.035em}#counters span,#cost summary span,.a3 .hint{color:#b4bbcb}
-#cost{border-color:#343948}#cost summary{color:#fff;font-size:14px}.a3 td{border-color:#343948}@keyframes up{0%,60%{color:#8fa5ff}100%{color:#fff}}
+.a3{background:var(--ink);border-color:var(--ink);color:#fff}.a3 h2 b{background:#fff;color:var(--ink)}#counters div{border-color:#343948}#counters strong{font-size:46px;letter-spacing:-.035em}#counters span,.a3 .hint{color:#b4bbcb}
+.a3 td{border-color:#343948}@keyframes up{0%,60%{color:#8fa5ff}100%{color:#fff}}
 .lanes{grid-column:1/-1;scroll-margin-top:12px}.lanes h2{font-size:21px;letter-spacing:-.02em;align-items:baseline}.lanes h2 small{font-size:14.5px}
 #lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.lane{border-radius:12px;padding:14px 16px 16px;min-width:0}
 .lane h3{margin:0;font-size:16.5px;display:flex;justify-content:space-between;align-items:baseline}.lane h3 b{font-size:34px;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
@@ -97,6 +97,6 @@ h2 b,.steps b{background:var(--ink)}#fits tr.sel{background:var(--gold-bg)}.conv
 .cards q{font-size:15px;line-height:1.35}.cards span{color:var(--mute)}.cards em{font-style:normal;font-weight:600}.cards .new{animation:land .6s cubic-bezier(.2,.8,.2,1)}@keyframes land{from{transform:translateY(-26px);opacity:0}}
 .msg.out.you p{background:var(--gold-bg)}#log .replied i,#log .read_reply i,#log .second_opinion i,#log .meeting_booked i,#log .icp_fit i{background:var(--ag)}#log .email_sent i,#log .escalated i{background:var(--gold)}
 @media(max-width:1050px){.a1,.a2{height:auto}#counters strong{font-size:34px}#lanes{grid-template-columns:1fr}}
-.top{padding:12px 0 10px;gap:16px}.legend{margin-left:auto}#exbtn{margin-left:0}.a1,.a2{height:520px}#cost{margin-top:10px;padding-top:6px}#cost details{margin:0}
+.top{padding:12px 0 10px;gap:16px}.legend{margin-left:auto}#exbtn{margin-left:0}.a1,.a2{height:520px}
 @media(max-width:1050px){.a1,.a2{height:auto}}@media(max-width:600px){.legend{margin-left:0}.lanes h2{flex-wrap:wrap}h2 span,.row{min-width:0}nav{width:100%}}
 .steps{grid-template-columns:repeat(3,minmax(0,1fr))}.steps li{min-width:0}
