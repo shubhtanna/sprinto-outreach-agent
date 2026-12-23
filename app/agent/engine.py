@@ -552,6 +552,10 @@ def _time_asked(x: Ctx, r: C.Reading) -> tuple[str, object]:
     rng = isinstance(val, S.Want) and val.days         # "after 15 January", "next year": a range, never one exact time
     if r.when is None or rng or (VAGUE.search(x.text) and not CLOCK.search(x.text)):
         return kind, val                               # "Monday after lunch" names no hour, so nobody may pick one for them
+    if kind != "pick" and not CLOCK.search(x.text) and not re.search(r"\d", x.text):
+        # "tomorrow?" / "kal baat karein?": the model fills in an hour (usually the time right now). Keep the day, ask for the time.
+        want = val if isinstance(val, S.Want) else S.Want()
+        return ("counter", want) if not want.empty else ("counter", S.Want(day=to_ist(r.when).date()))
     if kind == "pick":
         same = as_utc(dict(x.offered)[val]) == r.when
         named = bool(re.search(r"(?<![\d:/])\b[1-9]\b(?![\d:/])|\b(?:first|second|third|last|any|either)\b", x.text, re.I))

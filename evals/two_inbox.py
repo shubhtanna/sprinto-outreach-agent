@@ -366,6 +366,11 @@ def main() -> int:
     out.with_suffix(".md").write_text("\n".join(md))
     out.with_suffix(".json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
     print(head)
+    from app import handover
+    from app.db import session
+    with session() as ss:
+        for d in handover.decisions(ss):
+            print(f"LANE {d['lane']:8} | {d['said'][:80]!r} | {d['why']} | {d['did']}")
     from app import costs
     c = costs.summary()
     print(f"Cost at list prices: {c['total']} rupees for {len(res)} conversations; by step: {c['steps']}; by service: {c['services']}")

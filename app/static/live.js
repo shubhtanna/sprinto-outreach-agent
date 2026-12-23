@@ -56,7 +56,7 @@ function draw() {
   $("runmsg").textContent = S.running && last ? last.text : S.run?.status === "failed" ? "The last run failed: " + S.run.error : S.run ? `Last run: ${S.run.stats.shortlisted ?? 0} shortlisted, ${S.run.stats.fits ?? 0} ICP fit` : "";
   if (!S.companies.some(c => c.id === company)) company = (S.companies.find(c => !c.thread_id && c.draft) || S.companies[0])?.id ?? null;
   if (!thread || !pinned) { const t = S.threads.at(-1); if (t && !thread) thread = t.id; }
-  fits(); review(); counters(); convs(); logs(); meets(); score(); loadThread();
+  fits(); review(); counters(); lanes(); convs(); logs(); meets(); score(); loadThread();
 }
 
 function steps() {
@@ -131,6 +131,24 @@ function cost() {
     h("p", {class: "hint"}, `Every paid AI, search and contact call at list price, $1 = ₹${c.usd_inr}. Free credits make the real bill lower. Hosting is not included; Gmail and Calendar are free.`)));
 }
 
+// ---------------------------------------------------------------- who handled each reply
+const LANES = [["alone", "Agent, alone", "The meaning is clear, nothing is sensitive, and the approved facts and calendar rules cover it."],
+  ["told", "Agent, and it told you", "It did its part, but you should know: pricing, security documents, a trick, or a question outside the approved facts."],
+  ["stopped", "You", "Unclear, personal, cancelled or going in circles. The agent stops and waits for you."]];
+const seen = new Set(); let laneKey = "", firstLanes = true;
+let sentBefore = null;
+function lanes() {
+  if (sentBefore !== null && sentBefore < 3 && S.threads.length >= 3) $("lanes-card").scrollIntoView({behavior: "smooth", block: "start"});   // the third email is out: replies are next
+  sentBefore = S.threads.length;
+  const D = S.decisions, key = JSON.stringify(D); if (key === laneKey) return; laneKey = key;
+  const done = D.filter(d => d.lane !== "deciding"), alone = done.filter(d => d.lane === "alone").length, now = D.filter(d => d.lane === "deciding");
+  $("tally").textContent = now.length ? "Reading " + now.map(d => d.company).join(", ") + "…" : done.length ? `${alone} of ${done.length} needed nobody` : "Each reply lands in one of these three";
+  $("lanes").replaceChildren(...LANES.map(([k, t, rule]) => { const L = done.filter(d => d.lane === k);
+    return h("section", {class: "lane " + k}, h("h3", {}, t, h("b", {}, L.length)), h("p", {}, rule), h("div", {class: "cards"}, L.map(d => { const id = d.thread_id + d.at + k, fresh = !firstLanes && !seen.has(id); seen.add(id);
+      return h("button", {class: fresh ? "new" : null, onclick: () => { thread = d.thread_id; pinned = true; threadData = null; draw(); }}, h("strong", {}, d.company), h("q", {}, d.said), h("span", {}, d.why), h("em", {}, d.did)); }))); }));
+  firstLanes = false;
+}
+
 // ---------------------------------------------------------------- 4 and 5
 function convs() {
   $("convs").replaceChildren(...(S.threads.length ? S.threads.map(t => h("button", {class: "conv" + (t.id === thread ? " sel" : ""), onclick: () => { thread = t.id; pinned = true; threadData = null; draw(); }},
@@ -156,7 +174,7 @@ function chain() {
   const key = t.id + t.messages.length + t.state + t.owner;
   if (key !== chainKey) {
     chainKey = key;
-    box.replaceChildren(...t.messages.map(m => h("article", {class: "msg " + m.dir}, h("header", {}, h("span", {}, m.dir === "in" ? "Prospect to agent" : m.kind === "human_reply" || m.kind === "first_email" ? "You to prospect" : "Agent to prospect"), h("time", {}, m.at)), h("p", {}, m.text))));
+    box.replaceChildren(...t.messages.map(m => h("article", {class: "msg " + m.dir + (["human_reply", "first_email"].includes(m.kind) ? " you" : "")}, h("header", {}, h("span", {}, m.dir === "in" ? "Prospect to agent" : m.kind === "human_reply" || m.kind === "first_email" ? "You to prospect" : "Agent to prospect"), h("time", {}, m.at)), h("p", {}, m.text))));
     box.scrollTop = box.scrollHeight;
   }
   const r = t.reading;
@@ -192,18 +210,18 @@ function line(pts, L) {
   const s = (n, a, txt) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (txt != null) e.textContent = txt; return e; };
   const x = i => pts.length === 1 ? (l + W - r) / 2 : l + i * (W - l - r) / (pts.length - 1), y = v => t + (1 - v) * (H - t - b);
   const svg = s("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Disagreement by " + (L ? "reply" : "email") + "; values are in the table below"});
-  for (const v of [0, 1]) svg.append(s("line", {x1: l, x2: W - r, y1: y(v), y2: y(v), stroke: "#e5e0d6"}), s("text", {x: l - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#716b60"}, v));
-  if (L) svg.append(s("line", {x1: l, x2: W - r, y1: y(.5), y2: y(.5), stroke: "#8a611a", "stroke-dasharray": "4 3"}), s("text", {x: W - r, y: y(.5) - 5, "text-anchor": "end", "font-size": 11, fill: "#716b60"}, "Review line 0.5"));
-  svg.append(s("polyline", {points: pts.map((p, i) => x(i) + "," + y(p.score)).join(" "), fill: "none", stroke: "#191714", "stroke-width": 2, "stroke-linejoin": "round"}));
+  for (const v of [0, 1]) svg.append(s("line", {x1: l, x2: W - r, y1: y(v), y2: y(v), stroke: "#dfe2ea"}), s("text", {x: l - 6, y: y(v) + 4, "text-anchor": "end", "font-size": 11, fill: "#5d6373"}, v));
+  if (L) svg.append(s("line", {x1: l, x2: W - r, y1: y(.5), y2: y(.5), stroke: "#b9400a", "stroke-dasharray": "4 3"}), s("text", {x: W - r, y: y(.5) - 5, "text-anchor": "end", "font-size": 11, fill: "#5d6373"}, "Review line 0.5"));
+  svg.append(s("polyline", {points: pts.map((p, i) => x(i) + "," + y(p.score)).join(" "), fill: "none", stroke: "#2347d9", "stroke-width": 2, "stroke-linejoin": "round"}));
   const box = h("div", {class: "chart"}), tip = h("div", {class: "tip", hidden: true}), step = Math.ceil(pts.length / 10);
   pts.forEach((p, i) => {
-    svg.append(s("circle", {cx: x(i), cy: y(p.score), r: 4.5, fill: L && p.score > .5 ? "#b27d1f" : "#191714", stroke: "#fff", "stroke-width": 2}));
-    if (i % step === 0) svg.append(s("text", {x: x(i), y: H - 12, "text-anchor": "middle", "font-size": 11, fill: "#716b60"}, p.n));
+    svg.append(s("circle", {cx: x(i), cy: y(p.score), r: 4.5, fill: L && p.score > .5 ? "#d9500f" : "#2347d9", stroke: "#fff", "stroke-width": 2}));
+    if (i % step === 0) svg.append(s("text", {x: x(i), y: H - 12, "text-anchor": "middle", "font-size": 11, fill: "#5d6373"}, p.n));
     const hit = s("circle", {cx: x(i), cy: y(p.score), r: 14, fill: "transparent", tabindex: 0});
     const on = () => { tip.textContent = `${p.company || ""} ${p.score.toFixed(2)} · ${tipText(p, L)}`; tip.hidden = false; tip.style.left = Math.min(80, Math.max(20, x(i) / W * 100)) + "%"; tip.style.top = y(p.score) / H * 100 + "%"; }, off = () => tip.hidden = true;
     hit.onpointerenter = hit.onfocus = on; hit.onpointerleave = hit.onblur = off; svg.append(hit);
   });
-  svg.append(s("text", {x: (l + W - r) / 2, y: H - 1, "text-anchor": "middle", "font-size": 10.5, fill: "#716b60"}, L ? "Reply number" : "Email number"));
+  svg.append(s("text", {x: (l + W - r) / 2, y: H - 1, "text-anchor": "middle", "font-size": 10.5, fill: "#5d6373"}, L ? "Reply number" : "Email number"));
   box.append(svg, tip); return box;
 }
 

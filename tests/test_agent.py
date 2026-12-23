@@ -529,3 +529,11 @@ def test_none_of_these_work_always_gets_other_times():
     ask("unclear", conf=0.5)
     w.say("None of these work")
     assert len(w.offers()) == 3 and not first & set(w.offers())
+
+
+@pytest.mark.parametrize("text", ["Can we talk tomorrow?", "Haan interested hu, kal baat kar sakte hai kya?"])
+def test_a_day_without_an_hour_is_never_booked(text):
+    w = World()
+    ask("propose_time", "2026-12-28T15:12")                 # the model fills in an hour nobody wrote
+    out = w.say(text)
+    assert w.meeting() is None and len(w.offers()) >= 2 and "1." in out
