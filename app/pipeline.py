@@ -26,9 +26,10 @@ from app.discovery import sources, stage1, website
 from app.drafting import drafter
 from app.events import emit, escalate
 from app.icp import decide as icp
+from app.research import evidence as E
 from app.research import fetch as F
 from app.research import investigate as R
-from app.research import verify
+from app.research import secondlook, verify
 from app.timeutil import utcnow
 
 _run_lock = threading.Lock()
@@ -116,12 +117,15 @@ def research_company(company_id: int, home: F.Page | None = None) -> bool:
             emit("research_failed", f"{c.name}: {inv.note}; flagged for a human", company_id=company_id)
             return False
         d = icp.qualify(ev, c.stage)
+        if d.reason == icp.REASON_SIGNS:               # a low score means look again, not no
+            d = _second_look(ev, c.name, c.website, c.one_liner, c.stage, company_id)
         if d.shortlisted:                              # looks like a fit: now try to prove it is not one
             verify.verify(ev, c.name, F.domain_of(c.website))
             d = icp.qualify(ev, c.stage)
         pts, reasons = icp.score(ev, d)
         why, srcs = icp.why_fit(c.name, ev, d)
         ev["sources"], ev["score_reasons"] = srcs, reasons
+        ev["links_ok"] = True
         _save(company_id, status=d.status, icp_fit=d.shortlisted, reason=d.reason, reasoning=d.reasoning, flags=d.flags,
               score=pts, employees=ev["size"]["value"], evidence=ev, pages=inv.pages, why_fit=why,
               one_liner=c.one_liner or ev["one_liner"], stage=ev["stage"]["funding_stage"] or c.stage)
@@ -132,18 +136,31 @@ def research_company(company_id: int, home: F.Page | None = None) -> bool:
             emit("dropped", f"Dropped {c.name}: {d.reason}", company_id=company_id, reason=d.reason)
             return False
         emit("icp_fit", f"{c.name} fits the ICP: {why}", company_id=company_id, score=pts)
-        contact = finder.find_contact(company_id, c.name, c.domain, ev)
-        if contact:
-            emit("contact_found", f"{c.name}: {contact['name'] or contact['title']}, {contact['title']}", company_id=company_id)
-        else:
-            emit("contact_missing", f"{c.name}: no named contact found", company_id=company_id)
-        drafter.draft_for(company_id)
+        _contact_and_draft(company_id, c.name, c.domain, ev)
         return True
     except Exception as e:  # one bad company must never stop the run
         emit("research_failed", f"Company {company_id}: {type(e).__name__}: {str(e)[:160]}", company_id=company_id,
              trace=traceback.format_exc()[-1500:])
         _save(company_id, status="error", reason=f"{type(e).__name__}: {str(e)[:200]}")
         return False
+
+
+def _second_look(ev: dict, name: str, site: str, what: str | None, stage: str | None, cid: int):
+    emit("second_look", f"{name} scored low: taking a second look for a reason to buy now", company_id=cid)
+    secondlook.look(ev, name, F.domain_of(site), what or ev.get("one_liner") or "")
+    d = icp.qualify(ev, stage)
+    if d.shortlisted:
+        emit("second_look_found", f"Second look found a reason for {name}: {icp.moments(ev)[0]['label'].lower()}", company_id=cid)
+    return d
+
+
+def _contact_and_draft(company_id: int, name: str, domain: str, ev: dict) -> None:
+    contact = finder.find_contact(company_id, name, domain, ev)
+    if contact:
+        emit("contact_found", f"{name}: {contact['name'] or contact['title']}, {contact['title']}", company_id=company_id)
+    else:
+        emit("contact_missing", f"{name}: no named contact found", company_id=company_id)
+    drafter.draft_for(company_id)
 
 
 def _save(company_id: int, **kw) -> None:
@@ -282,6 +299,52 @@ def recheck_certificates() -> None:
             emit("recheck_failed", f"Could not re-check {name}: {type(e).__name__}", company_id=cid)
     if todo:
         recheck()
+    _second_look_at_old_ones()
+    _fix_job_links()
+
+
+def _fix_job_links() -> None:
+    """Job titles found through search used to carry the link of the first job found. Give each its own link."""
+    with session() as s:
+        todo = [(c.id, c.name, c.website, copy.deepcopy(c.evidence)) for c in s.scalars(select(Company).where(Company.icp_fit.is_(True))) if (c.evidence or {}).get("certified") and not c.evidence.get("links_ok")]
+    dims = ("compliance_hiring", "security_hiring", "enterprise_sales_hiring")
+    for cid, name, site, ev in todo:
+        try:
+            new = E.new_map()
+            new["size"]["value"] = 1                   # only the job search is wanted
+            R.Investigation(name, site, new).search_signals()
+            for d in dims:
+                if any("linkedin." in (x.get("url") or "") for x in ev[d]["evidence"]) and new[d]["value"] is True:
+                    ev[d] = new[d]
+            ev["links_ok"] = True
+            _save(cid, evidence=ev)
+        except Exception as e:  # noqa: BLE001
+            emit("recheck_failed", f"Could not refresh job links for {name}: {type(e).__name__}", company_id=cid)
+
+
+def _second_look_at_old_ones() -> None:
+    """Companies dropped for a low score before the second look existed get one too."""
+    with session() as s:
+        todo = [(c.id, c.name, c.website, c.domain, c.one_liner, c.stage, copy.deepcopy(c.evidence)) for c in s.scalars(select(Company).where(Company.reason == icp.REASON_SIGNS))
+                if (c.evidence or {}).get("certified") and not c.evidence.get("second_look")]
+
+    def one(t) -> None:
+        cid, name, site, domain, what, stage, ev = t
+        try:
+            d = _second_look(ev, name, site, what, stage, cid)
+            if d.shortlisted:
+                verify.verify(ev, name, F.domain_of(site))
+                d = icp.qualify(ev, stage)
+            _save(cid, evidence=ev, status=d.status, icp_fit=d.shortlisted, reason=d.reason, reasoning=d.reasoning, flags=d.flags, score=icp.score(ev, d)[0])
+            if d.shortlisted:
+                _contact_and_draft(cid, name, domain, ev)
+        except Exception as e:  # noqa: BLE001
+            emit("recheck_failed", f"Second look at {name} failed: {type(e).__name__}", company_id=cid)
+
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(one, todo))
+    if todo:
+        _rank()
 
 
 def recheck() -> int:

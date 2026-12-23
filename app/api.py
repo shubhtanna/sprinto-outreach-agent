@@ -94,7 +94,7 @@ def _chips(c: Company) -> list[str]:
     ev = c.evidence or {}
     found = icp.signs(ev) if ev.get("certified") else []
     roles = (ev.get("compliance_hiring") or {}).get("roles") or (ev.get("security_hiring") or {}).get("roles")
-    out = [c.stage, size_label(ev) if ev.get("size") else None, f"Hiring: {roles[0][:40]}" if roles else None,
+    out = ["Found on second look" if "second_look" in (c.flags or []) else None, c.stage, size_label(ev) if ev.get("size") else None, f"Hiring: {roles[0][:40]}" if roles else None,
            "Sells to enterprises" if "enterprise_focus" in found else None, *[a.split(" (")[0] for a in (ev.get("regulated_data") or {}).get("areas", [])[:1] if "regulated_data" in found],
            "Certification in progress" if (ev.get("certified") or {}).get("status") == "in_progress" else "No SOC 2 found"]
     return [x for x in out if x]
@@ -125,11 +125,12 @@ def snapshot() -> dict:
             "emails_sent": n(select(func.count()).select_from(Message).where(Message.direction == "out")),
             "replies": n(select(func.count()).select_from(Message).where(Message.direction == "in")),
             "meetings": len(meetings), "avg_reply_s": round(latency, 1) if latency is not None else None}
+        again = [f for (f, e) in s.execute(select(Company.icp_fit, Company.evidence)) if (e or {}).get("second_look")]
         companies = []
         for c in fits:
             ct, d, t = contacts.get(c.id), drafts.get(c.id), threads.get(c.id)
             companies.append({
-                "id": c.id, "name": c.name, "website": c.website, "why": c.why_fit, "sources": (c.evidence or {}).get("sources", []), "score": c.score, "signs": len(icp.signs(c.evidence)),
+                "id": c.id, "name": c.name, "website": c.website, "why": c.why_fit, "sources": (c.evidence or {}).get("sources", []), "score": c.score, "signs": len(icp.signs(c.evidence)), "extra": len(icp.moments(c.evidence)),
                 "one_liner": c.one_liner or (c.evidence or {}).get("one_liner"), "chips": _chips(c), "reasoning": c.reasoning, "flags": c.flags, "stage": c.stage,
                 "contact": {"name": ct.name, "title": ct.title, "email": ct.email} if ct else None, "thread_id": t.id if t else None,
                 "draft": {"id": d.id, "subject": d.subject, "text": engine.full_text(d, ct), "status": d.status, "problems": d.problems,
@@ -141,7 +142,7 @@ def snapshot() -> dict:
                                   "No DATABASE_URL: data will be lost at the next deploy" if HOSTED and settings.database_url.startswith("sqlite") else None) if m],
             "paused": bool(get_setting("paused", False)), "running": pipeline.is_running(),
             "run": {"status": run.status, "stats": {k: v for k, v in (run.stats or {}).items() if k != "cost_inr"}, "error": run.error} if run else None,
-            "decisions": handover.decisions(s), "counters": counters, "companies": companies,
+            "decisions": handover.decisions(s), "counters": counters, "second_look": {"checked": len(again), "saved": sum(bool(x) for x in again)}, "companies": companies,
             "threads": [{"id": t.id, "company": nm, "contact": cn, "label": t.label, "state": t.state, "owner": t.owner, "emails": counts.get(t.id, 0)}
                         for t, nm, cn in rows],
             "log": [{"at": _clock(e.at), "kind": e.kind, "text": e.message} for e in log],
@@ -295,7 +296,7 @@ def companies():
     with session() as s:
         crm = {r.company_id: r.stage for r in s.scalars(select(CrmRecord))}
         return [{"id": c.id, "name": c.name, "website": c.website, "status": c.status, "fit": c.icp_fit, "reason": c.reason or c.reasoning, "stage": c.stage,
-                 "employees": "-".join(map(str, c.evidence["size"]["range"])) if (c.evidence.get("size") or {}).get("range") else c.employees, "score": c.score, "signs": len(icp.signs(c.evidence)) if (c.evidence or {}).get("certified") else 0, "crm": crm.get(c.id, "New lead" if c.icp_fit else ""), "pages": c.pages}
+                 "employees": "-".join(map(str, c.evidence["size"]["range"])) if (c.evidence.get("size") or {}).get("range") else c.employees, "score": c.score, "signs": len(icp.signs(c.evidence)) if (c.evidence or {}).get("certified") else 0, "extra": len(icp.moments(c.evidence)), "looked": bool((c.evidence or {}).get("second_look")), "crm": crm.get(c.id, "New lead" if c.icp_fit else ""), "pages": c.pages}
                 for c in s.scalars(select(Company).order_by(Company.id.desc()).limit(300))]
 
 

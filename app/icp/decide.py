@@ -174,12 +174,20 @@ def signs(ev: dict) -> list[str]:
     return [k for k, v in found.items() if v]
 
 
+def moments(ev: dict) -> list[dict]:
+    """Reasons found by the second look (app/research/secondlook.py)."""
+    return ((ev or {}).get("second_look") or {}).get("moments") or []
+
+
 def qualify(ev: dict, stage: str | None = None) -> Decision:
-    """The basics first, then at least two proven reasons to need Sprinto now. A missing size or stage never counts against a company here."""
+    """The basics first, then at least two proven reasons to need Sprinto now: buying signs, or moments found by the second look. A missing size or stage never counts against a company here."""
     d = decide(facts_from_evidence(ev, stage))
-    n = len(signs(ev))
+    n, extra = len(signs(ev)), moments(ev)
+    if d.shortlisted and n + len(extra) < MIN_SIGNS:
+        return Decision(False, "dropped", REASON_SIGNS, d.flags, [f"Matches the basics, but only {n + len(extra)} proven reason{'' if n + len(extra) == 1 else 's'} to buy now; at least {MIN_SIGNS} are needed."], d.rank_penalty)
     if d.shortlisted and n < MIN_SIGNS:
-        return Decision(False, "dropped", REASON_SIGNS, d.flags, [f"Matches the basics, but only {n} proven buying sign{'' if n == 1 else 's'}; at least {MIN_SIGNS} are needed."], d.rank_penalty)
+        d.flags.append("second_look")
+        d.notes.append("Low score, but the second look found: " + "; ".join(m["label"].lower() for m in extra) + ".")
     return d
 
 
@@ -248,7 +256,7 @@ def explain(ev: dict, stage: str | None = None) -> dict:
     f = facts_from_evidence(ev, stage)
     d = qualify(ev, stage)
     total, got = score(ev, d)
-    found = signs(ev)
+    found, extra = signs(ev), moments(ev)
     lo, hi = SIZE_BAND
     part = size_partition(f.employees, f.size_range)
     shown = f"{f.size_range[0]}-{f.size_range[1]} people" if f.size_range else f"{f.employees} people"
@@ -262,7 +270,8 @@ def explain(ev: dict, stage: str | None = None) -> dict:
                                 ("unknown", "No certificate found on the pages it read"))),
         ("Not a competitor", *(("fail", "Sells compliance software itself") if f.competitor else ("pass", "No sign of it"))),
         ("Not already a Sprinto customer", *(("fail", "Sprinto's own site or its trust page says it is a customer") if f.sprinto_customer else ("pass", "No sign of it"))),
-        (f"At least {MIN_SIGNS} proven buying signs", "pass" if len(found) >= MIN_SIGNS else "fail", f"{len(found)} of 7 found")]
+        (f"At least {MIN_SIGNS} proven reasons to buy now", "pass" if len(found) + len(extra) >= MIN_SIGNS else "fail",
+         f"{len(found)} of 7 buying signs" + (f", plus {len(extra)} from the second look" if extra else ", and the second look found nothing more" if ev.get("second_look") else ""))]
     points = []
     for key, (dim, label) in SHOW.items():
         mx, name = WEIGHTS[key]
@@ -270,6 +279,8 @@ def explain(ev: dict, stage: str | None = None) -> dict:
         e = next((x for x in (ev.get(dim) or {}).get("evidence", []) if str(x.get("url") or "").startswith("http") and
                   (says is None or says.search(x.get("text") or "") and not NOT_YET.search(x.get("text") or ""))), {}) if name in got else {}
         points.append({"sign": key not in ("stage_known", "size_in_band"), "label": label, "got": mx if name in got else 0, "max": mx, "quote": (e.get("text") or "")[:160], "url": e.get("url")})
+    held = next((e for e in ev["certified"].get("evidence", []) if e.get("text")), {}) if f.certified else {}
     minus = [{"label": t, "points": n} for k, t, n in (("stage_unknown", "Funding round not found", 10), ("size_unknown", "Team size not found", 5), ("size_near_band", f"Team size only close to {lo}-{hi}", 3)) if k in d.flags]
-    return {"fit": d.shortlisted, "status": d.status, "reason": d.reason, "checks": [{"name": n, "result": r, "text": t} for n, r, t in checks],
+    return {"fit": d.shortlisted, "status": d.status, "reason": d.reason, "checks": [{"name": n, "result": r, "text": t, **({"quote": held["text"][:160], "url": held.get("url")} if held and n == "Not certified yet" else {})} for n, r, t in checks],
+            "second_look": ev.get("second_look"), "saved": "second_look" in d.flags,
             "signs": len(found), "points": points, "minus": minus, "total": total, "max": sum(p for p, _ in WEIGHTS.values())}

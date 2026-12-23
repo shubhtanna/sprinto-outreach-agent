@@ -69,6 +69,8 @@ function steps() {
 
 // ---------------------------------------------------------------- 1 and 2
 function fits() {
+  const a = S.second_look; $("again").hidden = !a?.checked;
+  if (a?.checked) $("again").replaceChildren(h("b", {}, "A low score is not a no. "), `The agent looked again at ${a.checked} low-scoring compan${a.checked === 1 ? "y" : "ies"} and found a real reason to email ${a.saved || "none"} of them.`);
   const b = $("fits").tBodies[0];
   b.replaceChildren(...(S.companies.length ? S.companies.map(c => h("tr", {class: c.id === company ? "sel" : null, onclick: () => pick(c)},
     h("td", {}, h("button", {}, c.name), c.thread_id ? h("span", {class: "st ok"}, "✓ Email sent") : h("span", {class: "st"}, c.draft ? "Draft ready" : "Writing draft…")),
@@ -81,17 +83,22 @@ function fits() {
 function pick(c) { company = c.id; if (c.thread_id) { thread = c.thread_id; pinned = true; } draw(); }
 
 // The checks pick a company; the points only put the picked ones in order. This window shows both, with the sentence behind every point.
-const whyBtn = c => h("button", {class: "whybtn", onclick: e => { e.stopPropagation(); why(c.id); }}, `${c.signs} of 7 buying signs`, h("u", {}, "why?"));
+const whyBtn = c => h("button", {class: "whybtn", onclick: e => { e.stopPropagation(); why(c.id); }}, `${c.signs} of 7 buying signs${c.extra ? ` + ${c.extra} found later` : ""}`, h("u", {}, "why?"));
+const quoted = m => h("small", {class: "q"}, `“${m.quote}” `, link(m.url) ? h("a", {href: m.url, target: "_blank", rel: "noopener noreferrer"}, "source") : "");
+// A low score means look again, not no.
+const second = l => h("div", {class: "second" + (l.moments.length ? " found" : "")}, h("h4", {}, "Second look", h("span", {}, `${l.sources} more sources read`)),
+  l.moments.length ? l.moments.map(m => h("div", {class: "moment"}, h("b", {}, m.label), quoted(m), m.say ? h("p", {}, h("em", {}, "What you can say: "), m.say) : "")) : h("p", {}, "The score was low, so the agent searched for a new big customer, a new market, or buyers asking for security proof. It found nothing it could prove, so it stays out."));
 async function why(id) {
   const r = await fetch(`/api/companies/${id}/why`); if (!r.ok) return toast("This company has not been researched yet");
   const w = await r.json(), box = $("why"), unknown = w.checks.filter(c => c.result === "unknown").length, best = [...w.points].filter(p => !p.got).sort((a, b) => b.max - a.max)[0];
-  const n = Math.round(w.score), passed = w.checks.filter(c => c.result === "pass").length;
+  const look = w.second_look, n = Math.round(w.score), passed = w.checks.filter(c => c.result === "pass").length;
   box.replaceChildren(
     h("header", {}, h("h2", {id: "why-title"}, w.fit ? `Why ${w.name} was picked` : w.status === "manual_review" ? `Why ${w.name} needs a person` : `Why ${w.name} was not picked`), h("button", {class: "btn small", onclick: () => box.close()}, "Close")),
-    h("p", {class: "lead"}, w.fit ? `It passed the basics and shows ${w.signs} real buying signs. Number ${w.rank} of ${w.fits} in line to be emailed.`
-      : w.status === "manual_review" ? "One check could not be answered, so a person decides." : w.reason === "too few buying signs" ? `It matches the basics, but shows only ${w.signs} real buying sign${w.signs === 1 ? "" : "s"}. It needs at least 2.` : `It failed a check: ${w.reason}. Nothing else can make up for that.`),
+    h("p", {class: "lead"}, w.saved ? `Its score is low, so the agent looked again and found a real reason to buy. Number ${w.rank} of ${w.fits} in line to be emailed.`
+      : w.fit ? `It passed the basics and shows ${w.signs} real buying signs. Number ${w.rank} of ${w.fits} in line to be emailed.`
+      : w.status === "manual_review" ? "One check could not be answered, so a person decides." : w.reason === "too few buying signs" ? `It matches the basics, but has only ${w.signs + (look?.moments.length || 0)} proven reason${w.signs + (look?.moments.length || 0) === 1 ? "" : "s"} to buy now. It needs at least 2.${look ? " The agent looked a second time and still found no more." : ""}` : `It failed a check: ${w.reason}. Nothing else can make up for that.`),
     h("div", {class: "whygrid"},
-      h("section", {}, h("h3", {}, "1. Does it fit?", h("span", {}, `${passed} passed${unknown ? `, ${unknown} not found` : ""}`)), h("ul", {class: "checks"}, w.checks.map(c => h("li", {class: c.result}, h("i", {"aria-hidden": "true"}, {pass: "✓", fail: "✕", unknown: "?"}[c.result]), h("div", {}, h("b", {}, c.name), h("span", {}, c.text)))))),
+      h("section", {}, h("h3", {}, "1. Does it fit?", h("span", {}, `${passed} passed${unknown ? `, ${unknown} not found` : ""}`)), h("ul", {class: "checks"}, w.checks.map(c => h("li", {class: c.result}, h("i", {"aria-hidden": "true"}, {pass: "✓", fail: "✕", unknown: "?"}[c.result]), h("div", {}, h("b", {}, c.name), h("span", {}, c.text), c.quote ? quoted(c) : "")))), look ? second(look) : ""),
       h("section", {}, h("h3", {}, "2. Who first?", h("span", {}, `${n} of ${w.max} points`)), h("p", {class: "hint", style: "margin:0 0 8px"}, `${w.signs} of 7 buying signs found. A sign counts only if a sentence proves it.`),
         h("ul", {class: "points"}, w.points.map(p => h("li", {class: p.got ? "got" : null}, h("div", {}, h("b", {}, p.label), h("span", {}, p.got ? `+${p.got}` : `0 of ${p.max}`)), h("div", {class: "track", style: `width:${p.max * 4}%`}, h("i", {style: `width:${p.got ? 100 : 0}%`})),
           p.got && (p.quote || link(p.url)) ? h("small", {}, p.quote ? `“${p.quote}” ` : "", link(p.url) ? h("a", {href: p.url, target: "_blank", rel: "noopener noreferrer"}, "source") : "") : "")),

@@ -28,7 +28,7 @@ WHAT SPRINTO DOES (the only things you may say about Sprinto; cite ids):
 What this reader cares about: {angle}
 {learning}
 Think first:
-- trigger: the most telling fact for THIS reader. A compliance or security hire beats an enterprise feature, which beats funding, which beats a
+- trigger: the most telling fact for THIS reader. A [moment] (a new large customer or a new market) is best when there is one. A compliance or security hire beats an enterprise feature, which beats funding, which beats a
   description. A trivial fact is worse than the funding news.
 - their_world: who are {company}'s customers, and what do those customers trust {company} with? What would a careful customer ask before signing?
 - pain: what lands on this reader's own desk because of that?
@@ -65,6 +65,8 @@ def build_index(company: Company, contact: Contact | None) -> dict[str, dict]:
         idx["funding"] = {"text": company.headline, "url": company.source_url, "topic": f"{company.stage or ''} funding raise round"}
     if ev.get("one_liner"):
         idx["about"] = {"text": ev["one_liner"], "url": company.website, "topic": company.name}
+    for i, m in enumerate(((ev.get("second_look") or {}).get("moments") or [])[:2]):
+        idx[f"moment{i or ''}"] = {"text": m["quote"], "url": m["url"], "topic": m["label"]}
     for dim, label in (("compliance_hiring", "hiring compliance role"), ("security_hiring", "hiring security role"),
                        ("enterprise_focus", "sells to enterprise customers"), ("enterprise_sales_hiring", "hiring enterprise sales"),
                        ("jd_compliance", "job post mentions compliance"), ("regulated_data", "handles regulated data"),

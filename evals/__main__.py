@@ -47,6 +47,24 @@ def dp2_evidence(c):
     return NS(out=NS(inv=inv, decision=decide(facts_from_evidence(inv.ev)), extra=len([p for p in inv.pages if p["kind"] != "home"]), quotes_ok=ok))
 
 
+def dp9_second_look(c):
+    """One buying sign only, so the score alone says no. What does the second look do with these sources?"""
+    from app.icp import decide as icp
+    from app.research import evidence as E
+    from app.research import secondlook as L
+    ev = E.new_map("Series A", "Acme raises Series A", "https://news.example/1")
+    ev["b2b"]["value"], ev["certified"]["status"] = True, "not_mentioned"
+    if c.get("signs", 1):
+        E.set_bool(ev["security_hiring"], True, "Open role: Security Engineer", "https://acme.com/careers")
+    before = icp.qualify(ev)
+    real, L._sources = L._sources, lambda *a: [{"url": u, "text": t, "own": "acme.com" in u} for u, t in c["sources"]]
+    try:
+        L.look(ev, "Acme", "acme.com", "Invoice approval software for finance teams")
+    finally:
+        L._sources = real
+    return NS(out=NS(before=before.shortlisted, fit=icp.qualify(ev).shortlisted, kinds=[m["kind"] for m in icp.moments(ev)], moments=icp.moments(ev), score_same=icp.score(ev, before)[0] == icp.score(ev, icp.qualify(ev))[0]))
+
+
 def dp3_scraper(c):
     import httpx
 

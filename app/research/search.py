@@ -29,7 +29,7 @@ def search(query: str, n: int = 6) -> list[dict] | None:
                            json={"q": query, "num": n})
             if r.status_code == 200:
                 costs.record("serper", "serper")
-                out = [{"title": x.get("title", ""), "link": x.get("link", ""), "snippet": x.get("snippet", "")}
+                out = [{"title": x.get("title", ""), "link": x.get("link", ""), "snippet": x.get("snippet", ""), "date": x.get("date", "")}
                        for x in r.json().get("organic", [])[:n]]
         except Exception:
             out = None
