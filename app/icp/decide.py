@@ -203,3 +203,40 @@ def _label(dim: str) -> str:
     return {"stage": "funding news", "compliance_hiring": "job post", "certified": "trust page",
             "enterprise_focus": "pricing page", "size": "company page", "b2b": "website",
             "regulated_data": "website"}.get(dim, "source")
+
+
+# --------------------------------------------------------------------------- the whole answer, for the "why?" window
+
+SHOW = {"compliance_hiring": ("compliance_hiring", "Hiring for compliance"), "certification_in_progress": ("certified", "SOC 2 or ISO work has started"),
+        "enterprise_focus": ("enterprise_focus", "Sells to enterprises"), "regulated_data": ("regulated_data", "Handles regulated data"),
+        "jd_compliance": ("jd_compliance", "Job posts mention SOC 2, ISO or audits"), "security_hiring": ("security_hiring", "Hiring for security or IT"),
+        "enterprise_sales_hiring": ("enterprise_sales_hiring", "Hiring enterprise sales"), "stage_known": ("stage", "Funding round confirmed"),
+        "size_in_band": ("size", "Team size inside 50-200")}
+
+
+def explain(ev: dict, stage: str | None = None) -> dict:
+    """Every check and every point, worked out by the same rules that made the decision."""
+    f = facts_from_evidence(ev, stage)
+    d = decide(f)
+    total, got = score(ev, d)
+    lo, hi = SIZE_BAND
+    part = size_partition(f.employees, f.size_range)
+    shown = f"{f.size_range[0]}-{f.size_range[1]} people" if f.size_range else f"{f.employees} people"
+    checks = [
+        ("Series A, B or C", *(("pass", f.stage) if f.stage in STAGE_OK else ("fail", f.stage) if f.stage in STAGE_OUT else
+                               ("pass", "No round named, but its hiring or pricing shows a growing company") if f.stage_signal else ("unknown", "Round not found, so it is kept lower down"))),
+        (f"About {lo}-{hi} people", *{"within": ("pass", shown), "near_band": ("pass", f"{shown}, close enough to {lo}-{hi}"), "far_outside": ("fail", f"{shown}, too far from {lo}-{hi}"),
+                                      "missing": ("unknown", "Size not found. A missing fact is never a reason to reject")}[part]),
+        ("Sells software to businesses", *(("pass", "Yes, from its website") if f.b2b else ("fail", "No") if f.b2b is False else ("unknown", "Not clear, so a person decides"))),
+        ("Not certified yet", *(("fail", "Already certified, so it already has what Sprinto sells") if f.certified else ("pass", "Certification work has started but is not finished" if ev["certified"]["status"] == "in_progress" else "Not certified") if f.certified is False else
+                                ("unknown", "No certificate found on the pages it read"))),
+        ("Not a competitor", *(("fail", "Sells compliance software itself") if f.competitor else ("pass", "No sign of it"))),
+        ("Not already a Sprinto customer", *(("fail", "Its trust page is powered by Sprinto") if f.sprinto_customer else ("pass", "No sign of it")))]
+    points = []
+    for key, (dim, label) in SHOW.items():
+        mx, name = WEIGHTS[key]
+        e = next((x for x in (ev.get(dim) or {}).get("evidence", []) if str(x.get("url") or "").startswith("http")), {}) if name in got else {}
+        points.append({"label": label, "got": mx if name in got else 0, "max": mx, "quote": (e.get("text") or "")[:160], "url": e.get("url")})
+    minus = [{"label": t, "points": n} for k, t, n in (("stage_unknown", "Funding round not found", 10), ("size_unknown", "Team size not found", 5), ("size_near_band", f"Team size only close to {lo}-{hi}", 3)) if k in d.flags]
+    return {"fit": d.shortlisted, "status": d.status, "reason": d.reason, "checks": [{"name": n, "result": r, "text": t} for n, r, t in checks],
+            "points": points, "minus": minus, "total": total, "max": sum(p for p, _ in WEIGHTS.values())}

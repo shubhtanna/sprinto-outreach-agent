@@ -22,6 +22,7 @@ from app.db import (Company, Contact, CrmRecord, Draft, Escalation, Event, Learn
                     get_setting, init_db, reset_if_asked, session, set_setting)
 from app.drafting import drafter
 from app.events import emit
+from app.icp import decide as icp
 from app.learning import memory
 from app.mail.provider import provider
 from app.research.evidence import size_label
@@ -292,6 +293,17 @@ def companies():
         return [{"id": c.id, "name": c.name, "website": c.website, "status": c.status, "fit": c.icp_fit, "reason": c.reason or c.reasoning, "stage": c.stage,
                  "employees": "-".join(map(str, c.evidence["size"]["range"])) if (c.evidence.get("size") or {}).get("range") else c.employees, "score": c.score, "crm": crm.get(c.id, "New lead" if c.icp_fit else ""), "pages": c.pages}
                 for c in s.scalars(select(Company).order_by(Company.id.desc()).limit(300))]
+
+
+@app.get("/api/companies/{cid}/why")
+def why(cid: int):
+    with session() as s:
+        c = s.get(Company, cid)
+        if not c or not (c.evidence or {}).get("certified"):
+            raise HTTPException(404, "This company has not been researched yet")
+        above = s.scalar(select(func.count()).select_from(Company).where(Company.icp_fit.is_(True), Company.score > c.score)) or 0
+        fits = s.scalar(select(func.count()).select_from(Company).where(Company.icp_fit.is_(True))) or 0
+        return {"name": c.name, "score": c.score, "rank": above + 1 if c.icp_fit else None, "fits": fits, **icp.explain(c.evidence, c.stage), "fit": c.icp_fit, "status": c.status, "reason": c.reason}
 
 
 @app.get("/api/learning")
