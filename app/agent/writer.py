@@ -81,7 +81,7 @@ TEMPLATES = {
     "link": "Here is the link again: {link_raw}\n\nThe call is on {when}.",
     "sorry": "I'm very sorry to hear that. Please don't give this another thought. I won't write again unless you do.",
     "unsure": "No pressure either way. Would a two-line summary help you decide, or is it easier if I leave it with you for now?",
-    "assistant": "Of course. Please forward this to them, or send me their address and I'll arrange it directly. These times are free for 30 minutes:",
+    "assistant": "Of course. Please forward this to them, and they can simply reply here with a time. These times are free for 30 minutes:",
     "agree": "Just to be sure I have the time right, here are the closest free times to what you asked for:",
     "gentle": "No rush at all, I'll leave it with you. If a customer asks for SOC 2 or ISO 27001 before then, just reply here and "
               "we'll pick it up from there.",

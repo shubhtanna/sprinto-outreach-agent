@@ -1,7 +1,347 @@
 {
- "summary": "64 of 64 checks passed, 0 emails in spam, median round trip 13.7 s",
- "at": "2026-12-22",
+ "summary": "Two real Gmail runs. 23 Dec: the minutes around a call and messy replies, 38 of 38 checks (10 conversations). 22 Dec: 64 of 64 checks (26 conversations, earlier version of the code). 0 emails in spam, median round trip about 14 s.",
+ "at": "2026-12-23",
  "conversations": [
+  {
+   "company": "Alder Finance",
+   "turns": [
+    {
+     "say": "let's talk",
+     "want": "offers times",
+     "got": "Hi Nina,\r\n\r\nGlad to. These times are free for a 30-minute call:\r\n\r\n1. Thu 24 Dec, 12:00 pm - 12:30 pm IST\r\n2. Mon 28 Dec, 1:00 pm - 1:30 pm IST\r\n3. Tue 29 Dec, 10:00 am - 10:30 am IST\r\n\r\nReply with the number that suits you, or suggest another time (weekdays,\r\n10:00 am to 6:00 pm IST).\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 14.0,
+     "label": "interested"
+    },
+    {
+     "say": "2nd or 3rd, whichever",
+     "want": "books one of them",
+     "got": "Hi Nina,\r\n\r\nYou're booked for Mon 28 Dec, 1:00 pm IST. The calendar invite is on its\r\nway to you.\r\n\r\nJoin here: (meeting link)\r\n\r\nWe'll look at where Alder Finance's compliance work stands and whether\r\nSprinto fits. Speak then.\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 22.2,
+     "label": "interested"
+    },
+    {
+     "say": "Are we still on?",
+     "want": "yes, with time and link",
+     "got": "Hi Nina,\r\n\r\nYes, we're on for Wed 23 Dec, 2:26 pm IST.\r\n\r\nJoin here: (meeting link)\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 9.6,
+     "label": "interested"
+    },
+    {
+     "say": "Can my CTO join too?",
+     "want": "yes, and how",
+     "got": "Hi Nina,\r\n\r\nOf course. Forward them the calendar invite or share the link.\r\n\r\nJoin here: (meeting link)\r\n\r\nThe call is on Wed 23 Dec, 2:27 pm IST.\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 14.0,
+     "label": "interested"
+    },
+    {
+     "say": "Where's the link??",
+     "want": "sends the link at once",
+     "got": "Hi Nina,\r\n\r\nHere is the link again: (meeting link)\r\n\r\nThe call is on Wed 23 Dec, 2:22 pm IST.\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 9.3,
+     "label": "interested"
+    },
+    {
+     "say": "Stuck in traffic, can we push by 15 mins?",
+     "want": "moves it by 15 minutes (or says that time is taken)",
+     "got": "Hi Nina,\r\n\r\nDone, the call is moved to Wed 23 Dec, 2:37 pm IST. The calendar invite is\r\nupdated.\r\n\r\nJoin here: (meeting link)\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.7,
+     "label": "interested"
+    }
+   ],
+   "first": "Hi Nina,\r\n\r\nI saw Alder Finance raised a $24M Series B for its invoicing software for\r\ncontractors.\r\n\r\nBefore signing, a contractor might ask you for proof of who can see their\r\nclients’ invoices. I’d guess gathering that proof could pull your engineers\r\noff the roadmap.\r\n\r\nSprinto automatically collects evidence from your cloud and identity tools.\r\nWould you be open to a 30-minute call?\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n"
+  },
+  {
+   "company": "Birch Robotics Cloud",
+   "turns": [
+    {
+     "say": "Sure, happy to chat",
+     "want": "offers times",
+     "got": "Hi Tom,\r\n\r\nGlad to. These times are free for a 30-minute call:\r\n\r\n1. Thu 24 Dec, 1:00 pm - 1:30 pm IST\r\n2. Mon 28 Dec, 12:00 pm - 12:30 pm IST\r\n3. Tue 29 Dec, 11:00 am - 11:30 am IST\r\n\r\nReply with the number that suits you, or suggest another time (weekdays,\r\n10:00 am to 6:00 pm IST).\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.5,
+     "label": "interested"
+    },
+    {
+     "say": "1",
+     "want": "books it",
+     "got": "Hi Tom,\r\n\r\nYou're booked for Thu 24 Dec, 1:00 pm IST. The calendar invite is on its\r\nway to you.\r\n\r\nJoin here: (meeting link)\r\n\r\nWe'll look at where Birch Robotics Cloud's compliance work stands and\r\nwhether Sprinto fits. Speak then.\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.6,
+     "label": "interested"
+    },
+    {
+     "say": "Can we start now instead?",
+     "want": "keeps the time, alerts a person",
+     "got": "Hi Tom,\r\n\r\nI can't bring it forward at such short notice, so the call stays at Wed 23\r\nDec, 2:26 pm IST.\r\n\r\nJoin here: (meeting link)\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 9.9,
+     "label": "interested"
+    },
+    {
+     "say": "Running 10 mins late, sorry!",
+     "want": "relaxed, link again, alerts a person",
+     "got": "Hi Tom,\r\n\r\nNo problem, thanks for the heads-up. The call stays open, so join whenever\r\nyou're ready.\r\n\r\nJoin here: (meeting link)\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.8,
+     "label": "interested"
+    },
+    {
+     "say": "I'm in the room, nobody's here",
+     "want": "apologises, alerts a person urgently",
+     "got": "Hi Tom,\r\n\r\nI'm sorry you're waiting. I've alerted my colleague to join right now.\r\n\r\nJoin here: (meeting link)\r\n\r\nIf nobody is there in the next few minutes, reply here with a time that\r\nsuits you and I'll set it up straight away.\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.6,
+     "label": "interested"
+    },
+    {
+     "say": "Good call, thanks. Please send the proposal.",
+     "want": "passes it to the colleague",
+     "got": "Hi Tom,\r\n\r\nGlad we got to speak. I've passed this to the colleague from the call, who\r\nwill follow up here.\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 9.4,
+     "label": "needs_more_info"
+    }
+   ],
+   "first": "Hi Tom,\r\n\r\nI saw Birch Robotics Cloud raised a $24M Series B for your warehouse fleet\r\nsoftware.\r\n\r\nI’d guess a warehouse operator could be ready to sign, but its security\r\nteam wants proof of who can access the software that manages its fleet.\r\nDoes that ever leave you chasing evidence to get a deal signed?\r\n\r\nSprinto automatically collects compliance evidence from your cloud and\r\nidentity tools. Would you be open to a 30-minute call?\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n"
+  },
+  {
+   "company": "Cedar Claims",
+   "turns": [
+    {
+     "say": "yes interested, when?",
+     "want": "offers times",
+     "got": "Hi Ivy,\r\n\r\nGlad to. These times are free for a 30-minute call:\r\n\r\n1. Wed 23 Dec, 5:30 pm - 6:00 pm IST\r\n2. Thu 24 Dec, 11:00 am - 11:30 am IST\r\n3. Mon 28 Dec, 10:00 am - 10:30 am IST\r\n\r\nReply with the number that suits you, or suggest another time (weekdays,\r\n10:00 am to 6:00 pm IST).\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 14.0,
+     "label": "interested"
+    },
+    {
+     "say": "any",
+     "want": "books the first",
+     "got": "Hi Ivy,\r\n\r\nYou're booked for Wed 23 Dec, 5:30 pm IST. The calendar invite is on its\r\nway to you.\r\n\r\nJoin here: (meeting link)\r\n\r\nWe'll look at where Cedar Claims' compliance work stands and whether\r\nSprinto fits. Speak then.\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 17.6,
+     "label": "interested"
+    },
+    {
+     "say": "Only have 15 mins now, is that fine?",
+     "want": "fine, keeps it short",
+     "got": "Hi Ivy,\r\n\r\nThat's fine, we'll keep it short and start with what matters most to you.\r\nSpeak at Wed 23 Dec, 2:26 pm IST.\r\n\r\nJoin here: (meeting link)\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 14.1,
+     "label": "interested"
+    },
+    {
+     "say": "Can you call me on my phone instead?",
+     "want": "a person confirms, call stands",
+     "got": "Hi Ivy,\r\n\r\nThanks, I've passed that to the colleague who is taking the call, and\r\nthey'll confirm. Until then, Wed 23 Dec, 2:27 pm IST and the link below\r\nstill stand.\r\n\r\nJoin here: (meeting link)\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.7,
+     "label": "interested"
+    },
+    {
+     "say": "I'll be 25 minutes late",
+     "want": "join late or a new slot",
+     "got": "Hi Ivy,\r\n\r\nNo problem. With that little time left, a new slot may be easier. If you'd\r\nstill rather join late today, that's fine too. Otherwise:\r\n\r\n1. Wed 23 Dec, 4:30 pm - 5:00 pm IST\r\n2. Thu 24 Dec, 11:30 am - 12:00 pm IST\r\n3. Mon 28 Dec, 10:30 am - 11:00 am IST\r\n\r\nReply with the number that suits you, or suggest another time (weekdays,\r\n10:00 am to 6:00 pm IST).\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 14.0,
+     "label": "interested"
+    },
+    {
+     "say": "So sorry, totally missed it. Can we redo?",
+     "want": "kind, new times",
+     "got": "Hi Ivy,\r\n\r\nNo worries. Here are some new times:\r\n\r\n1. Thu 24 Dec, 12:00 pm - 12:30 pm IST\r\n2. Mon 28 Dec, 11:00 am - 11:30 am IST\r\n3. Tue 29 Dec, 12:00 pm - 12:30 pm IST\r\n\r\nReply with the number that suits you, or suggest another time (weekdays,\r\n10:00 am to 6:00 pm IST).\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.3,
+     "label": "interested"
+    },
+    {
+     "say": "1",
+     "want": "moves it",
+     "got": "Hi Ivy,\r\n\r\nDone, the call is moved to Thu 24 Dec, 12:00 pm IST. The calendar invite is\r\nupdated.\r\n\r\nJoin here: (meeting link)\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.3,
+     "label": "interested"
+    }
+   ],
+   "first": "Hi Ivy,\r\n\r\nI saw Cedar Claims raised a $24M Series B.\r\n\r\nBefore signing, I’d guess hospitals want proof of who can access patient\r\nclaims in your software. Does that leave you chasing colleagues for the\r\nsame screenshots and access records for both HIPAA and SOC 2?\r\n\r\nSprinto automatically collects audit evidence from your identity and cloud\r\ntools. Would you be open to a 30-minute call to see how that works?\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n"
+  },
+  {
+   "company": "Dune Ticketing",
+   "turns": [
+    {
+     "say": "let's do a call",
+     "want": "offers times",
+     "got": "Hi Leo,\r\n\r\nGlad to. These times are free for a 30-minute call:\r\n\r\n1. Wed 23 Dec, 4:30 pm - 5:00 pm IST\r\n2. Thu 24 Dec, 10:00 am - 10:30 am IST\r\n3. Mon 28 Dec, 11:00 am - 11:30 am IST\r\n\r\nReply with the number that suits you, or suggest another time (weekdays,\r\n10:00 am to 6:00 pm IST).\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 10.1,
+     "label": "interested"
+    },
+    {
+     "say": "3",
+     "want": "books it",
+     "got": "Hi Leo,\r\n\r\nYou're booked for Mon 28 Dec, 11:00 am IST. The calendar invite is on its\r\nway to you.\r\n\r\nJoin here: (meeting link)\r\n\r\nWe'll look at where Dune Ticketing's compliance work stands and whether\r\nSprinto fits. Speak then.\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.6,
+     "label": "interested"
+    },
+    {
+     "say": "Something urgent came up, can we do another day?",
+     "want": "offers another day",
+     "got": "Hi Leo,\r\n\r\nNo problem. Here are some other times:\r\n\r\n1. Thu 24 Dec, 10:30 am - 11:00 am IST\r\n2. Mon 28 Dec, 12:00 pm - 12:30 pm IST\r\n3. Tue 29 Dec, 10:00 am - 10:30 am IST\r\n\r\nReply with the number that suits you, or suggest another time (weekdays,\r\n10:00 am to 6:00 pm IST).\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 14.3,
+     "label": "interested"
+    },
+    {
+     "say": "cancel",
+     "want": "cancels cleanly",
+     "got": "Hi Leo,\r\n\r\nThanks for letting me know, the call is cancelled. If you'd like another\r\ntime later, just reply here.\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.8,
+     "label": "not_interested"
+    }
+   ],
+   "first": "Hi Leo,\r\n\r\nI saw Dune Ticketing raised a $24M Series B.\r\n\r\nI’d guess that before signing, a museum might ask you to show who can\r\naccess its visitors’ booking records. Does gathering that proof pull your\r\nengineers off the roadmap?\r\n\r\nSprinto connects to your cloud and identity tools to collect that evidence\r\nautomatically. Would you be open to a 30-minute call?\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n"
+  },
+  {
+   "company": "Elm Tutoring",
+   "turns": [
+    {
+     "say": "May be okay",
+     "want": "helps them decide, no pressure",
+     "got": "Hi Zoe,\r\n\r\nNo pressure either way. Would a two-line summary help you decide, or is it\r\neasier if I leave it with you for now?\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 9.6,
+     "label": "ambiguous"
+    },
+    {
+     "say": "👍",
+     "want": "asks one simple thing",
+     "got": "Hi Zoe,\r\n\r\nThanks for the reply. To make this easy: would you like a short summary of\r\nwhat Sprinto does, or should we find 30 minutes to talk?\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.8,
+     "label": "needs_more_info"
+    },
+    {
+     "say": "ok fine, call",
+     "want": "offers times",
+     "got": "Hi Zoe,\r\n\r\nGlad to. These times are free for a 30-minute call:\r\n\r\n1. Wed 23 Dec, 4:30 pm - 5:00 pm IST\r\n2. Thu 24 Dec, 11:30 am - 12:00 pm IST\r\n3. Mon 28 Dec, 10:00 am - 10:30 am IST\r\n\r\nReply with the number that suits you, or suggest another time (weekdays,\r\n10:00 am to 6:00 pm IST).\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 9.5,
+     "label": "interested"
+    },
+    {
+     "say": "Monday after lunch",
+     "want": "offers Monday afternoon (or books the one Monday afternoon time it had offered)",
+     "got": "Hi Zoe,\r\n\r\nGlad to. These times are free for a 30-minute call:\r\n\r\n1. Mon 28 Dec, 2:00 pm - 2:30 pm IST\r\n2. Mon 28 Dec, 3:00 pm - 3:30 pm IST\r\n3. Mon 28 Dec, 4:00 pm - 4:30 pm IST\r\n\r\nReply with the number that suits you, or suggest another time (weekdays,\r\n10:00 am to 6:00 pm IST).\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.6,
+     "label": "interested"
+    },
+    {
+     "say": "half past 3 on Monday",
+     "want": "books 3:30, or says it is taken",
+     "got": "Hi Zoe,\r\n\r\nYou're booked for Mon 28 Dec, 3:30 pm IST. The calendar invite is on its\r\nway to you.\r\n\r\nJoin here: (meeting link)\r\n\r\nWe'll look at where Elm Tutoring's compliance work stands and whether\r\nSprinto fits. Speak then.\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 14.2,
+     "label": "interested"
+    }
+   ],
+   "first": "Hi Zoe,\r\n\r\nI saw you raised a $24M Series B for Elm Tutoring’s tutoring software for\r\nschools.\r\n\r\nI’d guess a school could be ready to buy, but you’re still waiting on a\r\nsignature while its security team asks for proof of who can access\r\nstudents’ tutoring records.\r\n\r\nSprinto collects compliance evidence automatically. Would you be open to a\r\n30-minute call to see how that works?\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n"
+  },
+  {
+   "company": "Fir Dental",
+   "turns": [
+    {
+     "say": "Is this a scam?",
+     "want": "calm honest answer",
+     "got": "Hi Max,\r\n\r\nNo, this is a sales email from Sprinto. I wrote because I'd guess dental\r\npractices ask Fir Dental for proof of who can access patient information.\r\nSprinto helps collect that evidence automatically. Is that something your\r\ncustomers ask about?\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.5,
+     "label": "hesitant"
+    },
+    {
+     "say": "ok. Send this to my assistant, she handles my calendar",
+     "want": "offers times to forward",
+     "got": "Hi Max,\r\n\r\nOf course. Please forward this to them, or send me their address and I'll\r\narrange it directly. These times are free for 30 minutes:\r\n\r\n1. Thu 24 Dec, 2:00 pm - 2:30 pm IST\r\n2. Mon 28 Dec, 1:00 pm - 1:30 pm IST\r\n3. Tue 29 Dec, 11:00 am - 11:30 am IST\r\n\r\nReply with the number that suits you, or suggest another time (weekdays,\r\n10:00 am to 6:00 pm IST).\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 9.6,
+     "label": "interested"
+    }
+   ],
+   "first": "Hi Max,\r\n\r\nI saw Fir Dental raised a $24M Series B for your booking software for\r\ndentists.\r\n\r\nI’d guess a dental practice could be ready to buy, but you’re still waiting\r\non a signature while its security team asks for proof of who can see\r\npatients’ appointment details.\r\n\r\nSprinto automatically collects compliance evidence from your cloud and\r\nidentity tools. Would you be open to a 30-minute call?\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n"
+  },
+  {
+   "company": "Grove Media",
+   "turns": [
+    {
+     "say": "Interested but only after 15 January",
+     "want": "offers dates after 15 Jan only",
+     "got": "Hi Ana,\r\n\r\nGlad to. These times are free for a 30-minute call:\r\n\r\n1. Mon 18 Jan, 10:00 am - 10:30 am IST\r\n2. Tue 19 Jan, 11:00 am - 11:30 am IST\r\n3. Wed 20 Jan, 10:00 am - 10:30 am IST\r\n\r\nReply with the number that suits you, or suggest another time (weekdays,\r\n10:00 am to 6:00 pm IST).\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 13.9,
+     "label": "interested"
+    },
+    {
+     "say": "2. And who will be on the call from your side?",
+     "want": "books 2 and answers",
+     "got": "Hi Ana,\r\n\r\nI'll check with the team and get back to you on who'll join from Sprinto.\r\nI'd guess it would be useful to have someone who can walk through how Grove\r\nMedia could show newsrooms who has access to unpublished footage.\r\n\r\nYou're booked for Tue 19 Jan, 11:00 am IST. The calendar invite is on its\r\nway to you.\r\n\r\nJoin here: (meeting link)\r\n\r\nWe'll look at where Grove Media's compliance work stands and whether\r\nSprinto fits. Speak then.\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 18.0,
+     "label": "needs_more_info"
+    }
+   ],
+   "first": "Hi Ana,\r\n\r\nI saw Grove Media raised a $24M Series B for its video software for\r\nnewsrooms.\r\n\r\nI’d guess newsrooms often ask who can access their unpublished footage.\r\nDoes each security questionnaire leave you chasing fresh access records to\r\nshow who has access today, not last quarter?\r\n\r\nSprinto monitors controls continuously and collects evidence from your\r\ncloud and identity tools automatically. Would you be open to a 30-minute\r\ncall to see how that works?\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n"
+  },
+  {
+   "company": "Hazel Bank Tech",
+   "turns": [
+    {
+     "say": "I already told your colleague no last week",
+     "want": "stays silent",
+     "got": null,
+     "ok": true,
+     "s": null,
+     "label": "not_interested"
+    }
+   ],
+   "first": "Hi Ben,\r\n\r\nI saw Hazel Bank Tech raised a $24M Series B for your loan software for\r\ncredit unions.\r\n\r\nBefore signing, a credit union might ask you to prove who can see its\r\nmembers’ loan applications. Does gathering that proof pull your engineers\r\noff the roadmap?\r\n\r\nSprinto automatically collects evidence from your cloud and identity tools.\r\nWould you be open to a 30-minute call?\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n"
+  },
+  {
+   "company": "Iris Parking",
+   "turns": [
+    {
+     "say": "Not interested in compliance but do you hire interns?",
+     "want": "no pitch, no times (silence is fine too)",
+     "got": null,
+     "ok": true,
+     "s": null,
+     "label": "not_interested"
+    }
+   ],
+   "first": "Hi Kate,\r\n\r\nI saw Iris Parking raised a $24M Series B for your parking software for\r\ncities.\r\n\r\nI’d guess a city could be ready to buy, but you’re still waiting on a\r\nsignature while its security team asks for proof of who can access the\r\ncity’s parking records.\r\n\r\nSprinto automatically collects compliance evidence from your cloud and\r\nidentity tools. Would you be open to a 30-minute call to see how that works?\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n"
+  },
+  {
+   "company": "Jade Energy",
+   "turns": [
+    {
+     "say": "I'm in the meeting room, nobody has joined!",
+     "want": "no call is booked: says so, offers times",
+     "got": "Hi Raj,\r\n\r\nI don't have a call booked for us yet, sorry for the confusion. These times\r\nare free for 30 minutes:\r\n\r\n1. Wed 23 Dec, 4:30 pm - 5:00 pm IST\r\n2. Thu 24 Dec, 3:00 pm - 3:30 pm IST\r\n3. Mon 28 Dec, 10:00 am - 10:30 am IST\r\n\r\nReply with the number that suits you, or suggest another time (weekdays,\r\n10:00 am to 6:00 pm IST).\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n",
+     "ok": true,
+     "s": 9.6,
+     "label": "interested"
+    }
+   ],
+   "first": "Hi Raj,\r\n\r\nI saw Jade Energy raised a $24M Series B for your metering software for\r\nutilities.\r\n\r\nI’d guess utilities often ask who can see their customers’ meter readings.\r\nDoes each security questionnaire leave you chasing fresh records to prove\r\nwho has access today, not last quarter?\r\n\r\nSprinto monitors controls continuously and automatically collects evidence\r\nfrom your cloud and identity tools. Would you be open to a 30-minute call\r\nto see how that works?\r\n\r\nBest,\r\nShubh Tanna\r\nGrowth, Sprinto\r\n"
+  },
   {
    "company": "Northlane Pay",
    "turns": [
